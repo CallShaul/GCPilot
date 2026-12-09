@@ -1,0 +1,102 @@
+# A GitHub release for each new version on main: the macOS .dmg (the Swift app) and the Windows
+# installer (the Tauri app). The version is Config.swift's `static let version`, which the apps'
+# update check also reads from main, so a downloaded app's Update finds a release of that version.
+name: Release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      new: ${{ steps.v.outputs.new }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: v
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          v=$(sed -n 's/.*static let version = "\([^"]*\)".*/\1/p' swift/Sources/GCPilot/Config.swift | head -1)
+          c=$(sed -n 's/^version = "\([^"]*\)"$/\1/p' tauri/src-tauri/Cargo.toml | head -1)
+          if [ -z "$v" ] || [ "$v" != "$c" ]; then
+            echo "::error::Config.swift version '$v' and Cargo.toml version '$c' differ"; exit 1
+          fi
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          if gh release view "v$v" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            echo "new=false" >> "$GITHUB_OUTPUT"; echo "v$v is already released"
+          else
+            echo "new=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  mac:
+    needs: version
+    if: needs.version.outputs.new == 'true'
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - run: swift/make_dmg.sh
+      - uses: actions/upload-artifact@v7
+        with:
+          name: mac
+          path: swift/GCPilot_*.dmg
+          if-no-files-found: error
+
+  windows:
+    needs: version
+    if: needs.version.outputs.new == 'true'
+    runs-on: windows-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: tauri
+    steps:
+      - uses: actions/checkout@v7
+      - run: cargo install tauri-cli --version "^2.0" --locked
+      - run: cargo tauri build --bundles nsis
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows
+          path: tauri/src-tauri/target/release/bundle/nsis/*-setup.exe
+          if-no-files-found: error
+
+  release:
+    needs: [version, mac, windows]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: dist
+          merge-multiple: true
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          ls -l dist
+          cat > notes.md <<'EOF'
+          **macOS 13 or newer, Apple silicon:** open the `.dmg` and drag GCPilot to Applications. The app
+          is not notarized by Apple, so macOS blocks its first open: then open System Settings › Privacy &
+          Security and click **Open Anyway**.
+
+          **Windows 11:** run the `-setup.exe`. It is not code-signed, so SmartScreen may stop it: click
+          **More info**, then **Run anyway**.
+
+          GCPilot needs the gcloud CLI, signed in. Setup is in the README.
+          EOF
+          gh release create "v$VERSION" dist/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "GCPilot $VERSION" --notes-file notes.md

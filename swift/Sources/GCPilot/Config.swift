@@ -72,6 +72,8 @@ enum Config {
     /// Config.swift) when the install clone can't answer. Tauri's config::REPO_SLUG.
     static let configPath = "swift/Sources/GCPilot/Config.swift"
     static let repoRawBase = "https://raw.githubusercontent.com/CallShaul/GCPilot/main/"
+    /// Where a downloaded app (no clone to rebuild from) sends Update. Built by .github/workflows/release.yml.
+    static let releasesURL = "https://github.com/CallShaul/GCPilot/releases/latest"
 
     /// The machine-name identifier is a PER-USER setting (a username substring),
     /// entered on first run and editable from right-click → Settings. Stored in the

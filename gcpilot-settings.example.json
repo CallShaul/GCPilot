@@ -5,7 +5,7 @@
   "orgName": "",
   "projectIDs": "my-project, my-dev-project",
   "saKeyPath": "",
-  "_comment_nebius": "Optional, and not yet run against a Nebius account: Nebius AI Cloud beside GCP (README, Nebius). One region=project-id entry per Nebius region, comma or space separated, e.g. eu-north1=project-e00example. Empty = Nebius off: no Nebius prices, boxes or calls. Needs the nebius CLI, signed in.",
+  "_comment_nebius": "Optional: Nebius AI Cloud beside GCP (docs/setup.md, Nebius). One region=project-id entry per Nebius region, comma or space separated, e.g. eu-north1=project-e00example. Empty = Nebius off: no Nebius prices, boxes or calls. Needs the nebius CLI, signed in.",
   "nebiusProjects": "",
 
   "_comment_billing": "useBillingCatalog: live GPU prices from the Cloud Billing Catalog instead of SkyPilot's GPU rows. billing*: billing-exact spend from the BigQuery billing export (the detailed usage-cost one); billingTable is project.dataset.table, e.g. my-project.billing_export.gcp_billing_export_resource_v1_XXXXXX, and billingProject runs the query (empty = the table's project).",

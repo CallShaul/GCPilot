@@ -302,8 +302,14 @@ async function loadFromFile() {
 
 // ---------- wiring ----------
 function main() {
-  // In-app Update and install.sh are macOS-only; Windows rebuilds by hand (tauri/README).
-  if (/Windows/.test(navigator.userAgent)) $("update-hint").textContent = "In your GCPilot folder:  git pull; cd tauri; powershell -ExecutionPolicy Bypass -File .\\setup.ps1 build";
+  // A downloaded app, and Windows (update.sh is macOS-only), update from the release page; a Windows
+  // source build also rebuilds by hand (tauri/README).
+  invoke("update_info").then((i) => {
+    if (!i || i.self_update !== false) return;
+    $("update-desc").textContent = "Check GitHub for a newer version. When one exists, Update now opens its release page, with the new installer.";
+    if (/Windows/.test(navigator.userAgent)) $("update-hint").textContent = "From a source build:  git pull; cd tauri; powershell -ExecutionPolicy Bypass -File .\\setup.ps1 build";
+    else $("update-hint").style.display = "none";
+  }).catch(() => {});
   // segmented: util stat
   $("util-seg").querySelectorAll("button").forEach((b) => {
     b.onclick = () => { curStat = b.dataset.stat; segSelect($("util-seg"), "stat", curStat); };

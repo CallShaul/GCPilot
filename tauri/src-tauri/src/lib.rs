@@ -2146,7 +2146,20 @@ fn shq(s: &str) -> String {
 #[tauri::command]
 async fn update_info(state: State<'_, AppState>) -> Result<serde_json::Value, ()> {
     let latest = state.pending_update.lock().unwrap().clone();
-    Ok(json!({ "latest": latest, "current": config::VERSION, "newer": latest.is_some() }))
+    let repo = { state.settings().repo_path() };
+    Ok(json!({ "latest": latest, "current": config::VERSION, "newer": latest.is_some(), "self_update": self_update_ok(&repo) }))
+}
+
+/// A macOS source install (a clone with tauri/update.sh) rebuilds itself. A downloaded app, and any
+/// Windows install (update.sh is bash), gets Download instead, which opens the release page.
+fn self_update_ok(repo: &str) -> bool {
+    !cfg!(windows) && !repo.is_empty() && std::path::Path::new(repo).join("tauri/update.sh").exists()
+}
+
+/// Open the newest release's page, where a downloaded app's update is. A fixed URL, as open_cud_console.
+#[tauri::command]
+fn open_releases() {
+    open_url(&format!("https://github.com/{}/releases/latest", config::REPO_SLUG));
 }
 
 /// Run the self-update: launch `tauri/update.sh` DETACHED (nohup) from the install clone so it
@@ -2397,13 +2410,17 @@ fn open_terminal_ssh(state: State<AppState>, name: String, zone: String, project
 /// page sends reaches the command line.
 #[tauri::command]
 fn open_cud_console() {
-    const URL: &str = "https://console.cloud.google.com/compute/commitments";
+    open_url("https://console.cloud.google.com/compute/commitments");
+}
+
+/// Open a URL in the default browser (the webview has no opener plugin). Callers pass fixed URLs only.
+fn open_url(url: &str) {
     #[cfg(target_os = "macos")]
-    let _ = std::process::Command::new("/usr/bin/open").arg(URL).spawn();
+    let _ = std::process::Command::new("/usr/bin/open").arg(url).spawn();
     #[cfg(target_os = "windows")]
-    let _ = std::process::Command::new("cmd").args(["/C", "start", "", URL]).spawn();
+    let _ = std::process::Command::new("cmd").args(["/C", "start", "", url]).spawn();
     #[cfg(all(not(target_os = "macos"), not(target_os = "windows")))]
-    let _ = std::process::Command::new("xdg-open").arg(URL).spawn();
+    let _ = std::process::Command::new("xdg-open").arg(url).spawn();
 }
 
 #[tauri::command]
@@ -2954,6 +2971,7 @@ pub fn run() {
             open_terminal_ssh,
             copy_text,
             open_cud_console,
+            open_releases,
             get_note,
             set_note,
             get_snapshot,

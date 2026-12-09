@@ -170,6 +170,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     /// Kick off the silent rebuild and stream its progress into the popup. install.sh kills and
     /// relaunches this app at the end, so a successful run simply replaces us mid-"installing".
     private func startUpdate(_ p: UpdatePrompt) {
+        guard p.canSelfUpdate else {   // a downloaded app: the release page has the new .dmg
+            if let u = URL(string: Config.releasesURL) { NSWorkspace.shared.open(u) }
+            closeUpdateWindow(); return
+        }
         let progressFile = NSTemporaryDirectory() + "gcpilot_update_progress"
         try? "".write(toFile: progressFile, atomically: true, encoding: .utf8)
         p.updating = true

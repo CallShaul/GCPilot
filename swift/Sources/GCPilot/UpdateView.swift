@@ -6,6 +6,7 @@ import SwiftUI
 @MainActor
 final class UpdatePrompt: ObservableObject {
     let latest: String
+    let canSelfUpdate = Updater.canSelfUpdate(repoPath: Settings.repoPath)   // false: a downloaded app
     @Published var updating = false
     @Published var phase = ""          // "pulling" | "building" | "installing" | "done" | "ERROR: …"
     var onUpdate: () -> Void = {}
@@ -48,13 +49,14 @@ struct UpdateView: View {
                     .animation(.easeInOut(duration: 0.3), value: p.phase)
                 }
             } else {
-                Text("It will pull the latest, rebuild, and relaunch — takes about a minute.")
+                Text(p.canSelfUpdate ? "It will pull the latest, rebuild, and relaunch — takes about a minute."
+                                     : "Download opens its release page: open the .dmg there and drag GCPilot to Applications, replacing this one.")
                     .font(.system(size: 11)).foregroundColor(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 HStack {
                     Spacer()
                     Button("Later") { p.onLater() }
-                    Button("Update") { p.onUpdate() }.keyboardShortcut(.defaultAction)
+                    Button(p.canSelfUpdate ? "Update" : "Download") { p.onUpdate() }.keyboardShortcut(.defaultAction)
                 }
             }
         }

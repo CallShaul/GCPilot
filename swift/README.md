@@ -138,14 +138,15 @@ Refresh now · Settings · Exit.
 
 ### Team and planning
 - **Team GPU usage**: every box in the scanned projects, grouped by user, with utilization. The
-  user is read from the box name (see the repo-root README): name boxes `<user>-…`.
+  user is read from the box name (see [Leaderboard](../docs/features.md#leaderboard)): name boxes
+  `<user>-…`.
 - **Commitment (CUD) advisor**: advisory-only guidance from your observed usage. It never buys
   anything, and shows the worst-case term liability.
 
 ### App
 - **Launch at login** (a macOS login item).
 - **Check for updates** compares `origin/main`'s version with yours; **Update now** pulls, rebuilds
-  and relaunches.
+  and relaunches a source install, and opens the download page of a downloaded app.
 - **Keep on top**: float above all Spaces and full-screen apps, or act as a normal window.
 - Resizable width; the height fits the content.
 
@@ -154,7 +155,8 @@ Refresh now · Settings · Exit.
 ## Settings
 
 Right-click → **Settings…** (or ⌘,). The first run opens it for your identifier. Settings live in
-the file both apps share (see the repo-root README); the Slack webhook is in the login keychain.
+the file both apps share (see [Settings file](../docs/setup.md#settings-file)); the Slack webhook
+is in the login keychain.
 
 | Tab | Section | What it does |
 |---|---|---|
@@ -212,7 +214,7 @@ and then a `0600` key file whose path you set in Settings is the way. `-U` repla
 before. The second line deletes the file only once the keychain returns the same key.
 
 Creating, closing, SSH and the capacity checks run the gcloud CLI as its active account. The IAM
-roles each feature needs are in the repo-root README.
+roles each feature needs are in [Permissions](../docs/setup.md#permissions).
 
 ---
 

@@ -16,8 +16,7 @@ enum Updater {
     /// Returns false only if it couldn't be launched (no repo path / no bash).
     @discardableResult
     static func performUpdate(repoPath: String, progressFile: String) -> Bool {
-        guard !repoPath.isEmpty,
-              FileManager.default.fileExists(atPath: repoPath + "/swift/update.sh") else { return false }
+        guard canSelfUpdate(repoPath: repoPath) else { return false }
         let bash = Tool.find(["bash"]) ?? "/bin/bash"
         func q(_ s: String) -> String { "'" + s.replacingOccurrences(of: "'", with: "'\\''") + "'" }
         let cmd = "nohup \(q(bash)) \(q(repoPath + "/swift/update.sh")) \(q(progressFile)) >/dev/null 2>&1 &"
@@ -27,6 +26,11 @@ enum Updater {
         p.environment = Exec.toolEnv   // GUI launch needs PATH for git/swift/xcrun
         do { try p.run() } catch { return false }
         return true
+    }
+
+    /// A source install (a clone with update.sh) rebuilds itself; a downloaded app opens the release page.
+    static func canSelfUpdate(repoPath: String) -> Bool {
+        !repoPath.isEmpty && FileManager.default.fileExists(atPath: repoPath + "/swift/update.sh")
     }
 
     private static func fetchConfig() async -> String? {
@@ -79,5 +83,6 @@ func updaterDemo() {
     assert(!Updater.isNewer("1.0.0", than: "1.0.0"))
     assert(!Updater.isNewer("1.0.0", than: "1.1.0"))
     assert(!Updater.isNewer("1.0", than: "1.0.0"))
+    assert(!Updater.canSelfUpdate(repoPath: ""))   // a downloaded app: Update opens the release page
     print("updaterDemo OK (version parse + compare)")
 }

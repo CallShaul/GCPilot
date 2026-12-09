@@ -3,6 +3,7 @@
 // at the end, so a successful run simply replaces this window mid-"installing".
 const show = (id, on = true) => { $(id).hidden = !on; };
 let latest = "";
+let selfUpdate = true;   // false: a downloaded app or Windows, whose Update opens the release page
 
 const LABELS = {
   pulling: "Pulling latest…",
@@ -26,6 +27,11 @@ async function init() {
   }
   latest = info.latest;
   $("msg").textContent = `GCPilot ${info.latest} is available — you have ${info.current}.`;
+  if (info.self_update === false) {
+    selfUpdate = false;
+    $("sub").textContent = "Download opens its release page: run the new installer there to replace this version.";
+    $("update").textContent = "Download";
+  }
   show("choice");
 }
 
@@ -35,6 +41,10 @@ async function later() {
 }
 
 async function startUpdate() {
+  if (!selfUpdate) {
+    invoke("open_releases").catch(() => {});
+    return closeWindow();
+  }
   show("choice", false);
   show("sub", false);
   show("progress");
@@ -58,9 +68,7 @@ function showError(msg) {
   show("progress", false);
   show("error");
   $("errtext").textContent = msg || "Update failed.";
-  $("errcmd").textContent = /Windows/.test(navigator.userAgent)   // install.sh is macOS-only (tauri/README)
-    ? "Update manually:  cd <your GCPilot>\\tauri; git pull; powershell -ExecutionPolicy Bypass -File .\\setup.ps1 build"
-    : "Update manually:  cd <your GCPilot>/tauri && git pull && ./install.sh";
+  $("errcmd").textContent = "Update manually:  cd <your GCPilot>/tauri && git pull && ./install.sh";   // macOS only: Windows never rebuilds here
 }
 
 $("update").onclick = startUpdate;

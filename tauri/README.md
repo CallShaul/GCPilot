@@ -7,8 +7,8 @@ HTML/CSS/JS: **no Node or bundler, only Rust to build.**
 
 The widget, tray icon, Add machine, price alerts, machine details, alerts, Slack, Team GPU usage,
 the commitment advisor, the BigQuery billing export, launch at login and updates work as in the Mac
-app (see its README). Both apps read and write the same settings file with the same keys; see the
-repo-root README. Settings' **Load…** imports the shareable keys from a JSON file, as in the Mac
+app (see its README). Both apps read and write the same settings file with the same keys; see
+[Settings file](../docs/setup.md#settings-file). Settings' **Load…** imports the shareable keys from a JSON file, as in the Mac
 app; its **Save to Downloads** writes them to `gcpilot-settings.json` in your Downloads folder (the
 Mac app asks where).
 
@@ -59,8 +59,8 @@ Bypass` above applies to that one run (or allow local scripts once with
 `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`). To install, run the
 `GCPilot_<version>_x64-setup.exe` that `build` leaves in `src-tauri\target\release\bundle\nsis\`.
 
-The in-app Update needs macOS (it runs `update.sh`). On Windows, update with `git pull` and a new
-build. `setup.ps1` does not record `repoPath`, so for the team template
+The in-app Update rebuilds only on macOS (it runs `update.sh`). On Windows, update with `git pull`
+and a new build; there, the in-app Update opens the download page, as it does in a downloaded app. `setup.ps1` does not record `repoPath`, so for the team template
 (`<repoPath>\gcpilot-settings.json`) set `repoPath` in `%APPDATA%\GCPilot\gcpilot-settings.json`
 by hand, with forward slashes (`"repoPath": "C:/dev/GCPilot"`) or every backslash doubled.
 
@@ -95,7 +95,7 @@ On Windows, keep the key in a file: set `saKeyPath` (or put it at
 `%USERPROFILE%\.config\gcpilot\sa-key.json`). Credential Manager holds at most 2560 bytes (1280
 characters, stored as UTF-16), less than a service-account key.
 When a poll fails on auth, the widget's **Sign in to GCP →** opens `gcloud auth login` in a
-terminal. The IAM roles each feature needs are in the repo-root README.
+terminal. The IAM roles each feature needs are in [Permissions](../docs/setup.md#permissions).
 
 ## Storage
 

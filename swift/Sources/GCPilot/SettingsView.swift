@@ -153,10 +153,12 @@ struct SettingsView: View {
                             }
                         }
                         Divider()
-                        section("Updates",
-                                "Check GitHub for a newer version. When one exists, Update now pulls it, "
-                                + "rebuilds and relaunches — about a minute. The command below is the "
-                                + "manual equivalent, for when the rebuild can't run.") {
+                        section("Updates", Updater.canSelfUpdate(repoPath: Settings.repoPath)
+                                ? "Check GitHub for a newer version. When one exists, Update now pulls it, "
+                                  + "rebuilds and relaunches — about a minute. The command below is the "
+                                  + "manual equivalent, for when the rebuild can't run."
+                                : "Check GitHub for a newer version. When one exists, Update now opens its "
+                                  + "release page, where the .dmg is.") {
                             HStack(spacing: 10) {
                                 Button("Check for updates") {
                                     updateStatus = "checking…"; updateFound = nil
@@ -176,9 +178,11 @@ struct SettingsView: View {
                                 }
                                 Text(updateStatus).font(.caption).foregroundColor(.secondary)
                             }
-                            Text("In your GCPilot folder:  git pull && swift/install.sh")
-                                .font(.system(size: 10, design: .monospaced))
-                                .foregroundColor(.secondary).textSelection(.enabled)
+                            if Updater.canSelfUpdate(repoPath: Settings.repoPath) {
+                                Text("In your GCPilot folder:  git pull && swift/install.sh")
+                                    .font(.system(size: 10, design: .monospaced))
+                                    .foregroundColor(.secondary).textSelection(.enabled)
+                            }
                         }
                         Divider()
                         section("Hardware-utilization alert",

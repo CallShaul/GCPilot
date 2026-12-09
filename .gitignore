@@ -2,6 +2,7 @@
 target/
 .DS_Store
 GCPilot.app/
+*.dmg
 
 # Local team/deployment config — real infra values, never commit (copy from gcpilot-settings.example.json)
 gcpilot-settings.json
