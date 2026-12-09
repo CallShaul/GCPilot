@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>GCPilot Update</title>
+    <link rel="stylesheet" href="base.css" />
+    <link rel="stylesheet" href="add-machine.css" />
+    <style>
+      .up-msg { font-size: 12.5px; color: var(--fg); line-height: 1.45; }
+      .up-sub { font-size: 11px; color: var(--dim); line-height: 1.45; margin-top: 8px; }
+      .up-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
+      .up-bar { height: 6px; background: rgba(255, 255, 255, 0.12); border-radius: 4px; overflow: hidden; margin-top: 16px; }
+      .up-fill { height: 100%; width: 8%; background: var(--green); border-radius: 4px; transition: width 0.35s ease; }
+      .up-phase { display: block; font-size: 11px; color: var(--dim); margin-top: 8px; }
+      .up-err { font-size: 11px; color: var(--red); line-height: 1.45; margin-top: 12px; white-space: pre-wrap; }
+      .up-cmd { font-size: 10px; color: var(--dim); font-family: ui-monospace, monospace; margin-top: 6px; user-select: text; }
+      button.primary { background: var(--green); color: #06231a; border: none; font-weight: 600; }
+      /* .up-actions sets display:flex, which outranks the UA sheet's [hidden]{display:none} —
+         without this the Later/Update row never hides and Update stays clickable mid-update. */
+      [hidden] { display: none !important; }
+    </style>
+  </head>
+  <body>
+    <div class="win">
+      <h1 class="title">Update available</h1>
+      <div id="msg" class="up-msg">Checking…</div>
+      <div id="sub" class="up-sub">It will pull the latest, rebuild, and relaunch — about a minute.</div>
+
+      <div id="choice" class="up-actions" hidden>
+        <button id="later">Later</button>
+        <button id="update" class="primary">Update</button>
+      </div>
+
+      <div id="progress" hidden>
+        <div class="up-bar"><div id="up-fill" class="up-fill"></div></div>
+        <span id="phase" class="up-phase">Updating…</span>
+      </div>
+
+      <div id="error" hidden>
+        <div id="errtext" class="up-err"></div>
+        <div id="errcmd" class="up-cmd"></div>
+        <div class="up-actions"><button id="close">Close</button></div>
+      </div>
+    </div>
+    <script src="common.js"></script>
+    <script src="autofit.js"></script>
+    <script src="update.js"></script>
+  </body>
+</html>

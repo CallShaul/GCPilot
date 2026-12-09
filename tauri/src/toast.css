@@ -1,0 +1,94 @@
+/* External toast window — floats over the desktop at the top-center of the widget's screen,
+   like the Swift app's notification panels. Transparent so only the pills are visible. */
+html,
+body {
+  background: transparent;
+  overflow: hidden;
+}
+.stack {
+  display: flex;
+  flex-direction: column;
+  /* the window is sized from this box, so it must measure the pills, not the current viewport */
+  width: max-content;
+  max-width: calc(var(--toast-max, 560px) + 16px);   /* .toast's max + this padding */
+  gap: 6px;
+  padding: 8px;
+}
+.toast {
+  display: flex;
+  /* a wrapped message grows downwards, so the buttons ride at the top of the pill */
+  align-items: flex-start;
+  /* a gcloud error is a paragraph: cap the pill so the banner never spans the display */
+  max-width: var(--toast-max, 560px);   /* toast.js: 60% of the screen, at most 1000px */
+  gap: 8px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  font-size: 12.5px;
+  font-weight: 500;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+}
+.toast-msg {
+  flex: 1 1 auto;
+  overflow: hidden;
+  /* wrap up to 4 lines, then ellipsize — a long error is readable, not cut off at word one */
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  /* break only at the spaces toast.js leaves: each word sits in a nowrap span, so a box name
+     never splits, not even at its hyphens (`anywhere` broke words mid-way) */
+  overflow-wrap: break-word;
+  /* selectable: the pill carries the box name, which people paste into a terminal */
+  -webkit-user-select: text;
+  user-select: text;
+  cursor: text;
+}
+.toast-x,
+.toast-copy,
+.toast-req {
+  white-space: nowrap;   /* a squeezed button wrapped its own label mid-word ("Clo" / "se") */
+}
+.toast-x,
+.toast-copy {
+  flex: 0 0 auto;
+  background: none;
+  border: none;
+  color: inherit;
+  opacity: 0.75;
+  font-size: 12px;
+  cursor: pointer;
+}
+.toast-x:hover,
+.toast-copy:hover {
+  opacity: 1;
+}
+.toast-preempt {
+  background: #d9822b;
+  color: #fff;
+}
+.toast-alert {
+  background: #bd2e26;
+  color: #fff;
+}
+/* a box coming up is good news, like a price hit — yellow read as a warning */
+.toast-ready,
+.toast-price {
+  background: #2f7d5b;
+  color: #fff;
+}
+.toast-msg .w {
+  white-space: nowrap;
+}
+.toast-req {
+  flex: 0 0 auto;
+  background: rgba(255, 255, 255, 0.16);
+  border: none;
+  color: inherit;
+  font-weight: 700;
+  font-size: 12px;
+  padding: 3px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.toast-req:hover {
+  background: rgba(255, 255, 255, 0.28);
+}

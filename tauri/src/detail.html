@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Machine details</title>
+    <link rel="stylesheet" href="base.css" />
+    <link rel="stylesheet" href="detail.css" />
+  </head>
+  <body>
+    <div class="win">
+      <div class="name-row">
+        <div class="name" id="name"></div>
+        <button type="button" class="copy-btn" id="copy-name" title="Copy the machine name">⧉</button>
+      </div>
+
+      <!-- ---------- MACHINE ---------- -->
+      <div class="sec">
+        <button type="button" class="sec-head" data-sec="machine" title="Show or hide machine">
+          <span class="chev">▾</span>MACHINE
+        </button>
+        <div class="sec-body" id="sec-machine">
+          <div class="meta"><span id="meta-label"></span> <span class="badge" id="badge"></span> <span id="meta"></span></div>
+
+          <div class="ip-row hidden" id="ip-row">
+            <div class="ip" id="ip"></div>
+            <button type="button" class="copy-btn" id="copy-ip" title="Copy the IP address">⧉</button>
+          </div>
+
+          <div class="note-row">
+            <span class="term">›_</span>
+            <input
+              id="note"
+              class="note-input"
+              type="text"
+              placeholder="note (saved)"
+              autocomplete="off"
+              spellcheck="false"
+            />
+          </div>
+        </div>
+      </div>
+
+      <!-- ---------- CPU & RAM ---------- -->
+      <div class="sec">
+        <button type="button" class="sec-head" data-sec="system" title="Show or hide cpu &amp; ram">
+          <span class="chev">▾</span>CPU &amp; RAM
+        </button>
+        <div class="sec-body" id="sec-system">
+          <div id="gauges"></div>
+        </div>
+      </div>
+
+      <!-- ---------- GPUS ---------- -->
+      <div class="sec">
+        <button type="button" class="sec-head" data-sec="gpus" title="Show or hide gpus">
+          <span class="chev">▾</span>GPUS
+        </button>
+        <div class="sec-body" id="sec-gpus">
+          <div class="table-wrap" id="table-wrap"></div>
+
+          <div class="controls">
+            <div class="seg" id="metric-seg">
+              <button type="button" data-metric="util" class="active" title="GPU utilization %">GPU</button>
+              <button type="button" data-metric="power" title="GPU power draw, watts">PWR</button>
+              <button type="button" data-metric="temp" title="GPU temperature, °C">TMP</button>
+              <button type="button" data-metric="cpu" title="Box CPU % (loadavg / cores) — sampled locally over SSH">CPU</button>
+              <button type="button" data-metric="ram" title="Box RAM % used — sampled locally over SSH">RAM</button>
+            </div>
+            <div class="select-wrap">
+              <select id="range" class="select">
+                <option value="600">10m</option>
+                <option value="1800">30m</option>
+                <option value="3600" selected>1h</option>
+                <option value="7200">2h</option>
+                <option value="21600">6h</option>
+                <option value="43200">12h</option>
+                <option value="86400">24h</option>
+                <option value="max">Max</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="chart-wrap">
+            <canvas id="chart"></canvas>
+            <div class="chart-empty hidden" id="chart-empty">no data for this range</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ---------- ACTIONS ---------- -->
+      <div class="sec">
+        <button type="button" class="sec-head" data-sec="actions" title="Show or hide actions">
+          <span class="chev">▾</span>ACTIONS
+        </button>
+        <div class="sec-body" id="sec-actions">
+          <div class="actions">
+            <button type="button" class="btn" id="copy-ssh">Copy SSH</button>
+            <button type="button" class="btn" id="open">Open</button>
+            <button type="button" class="btn hidden" id="unwatch" title="Stop following this box (it's on your watch list)">Unwatch</button>
+            <span class="spacer"></span>
+            <button type="button" class="btn danger" id="close-machine">Close machine</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <dialog id="confirm">
+      <form method="dialog">
+        <div class="c-title" id="confirm-title"></div>
+        <div class="c-msg">This deletes the VM. Everything on its disks is erased and can't be recovered.</div>
+        <div class="c-actions">
+          <button class="btn" value="cancel">Cancel</button>
+          <button class="btn c-del" id="confirm-close" value="close">Close machine</button>
+        </div>
+      </form>
+    </dialog>
+
+    <script src="common.js"></script>
+    <script src="autofit.js"></script>
+    <script src="detail.js"></script>
+  </body>
+</html>

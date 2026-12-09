@@ -1,0 +1,469 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Settings</title>
+    <link rel="stylesheet" href="base.css" />
+    <link rel="stylesheet" href="settings.css" />
+  </head>
+  <body>
+    <div class="win">
+      <div class="scroll">
+        <div class="head">
+          <span class="head-name">GCPilot</span>
+          <span class="head-ver" id="version"></span>
+        </div>
+
+        <!-- How the app reaches GCP on one tab, everything else on the other (settings.js). -->
+        <div class="seg full" id="tab-seg">
+          <button type="button" data-tab="settings" class="active">Settings</button>
+          <button type="button" data-tab="connection">Connection</button>
+        </div>
+
+        <div id="tab-settings">
+          <!-- 1 · Machine name identifier -->
+          <div class="section">
+            <div class="sec-title">Machine name identifier</div>
+            <div class="sec-desc">
+              Your username as it appears in your box names — no dashes needed,
+              matched anywhere case-insensitively (e.g. "alice" matches alice-h100-8g
+              and run123-alice-h100x8). Empty = every box. GPU boxes only hides
+              running CPU-only VMs (GKE nodes, servers) from the widget, Team GPU
+              usage and the leaderboard.
+            </div>
+            <input id="nameFilter" class="input" type="text" placeholder="your name / username" autocomplete="off" spellcheck="false" />
+            <label class="toggle-row">
+              <span class="toggle-label">GPU boxes only</span>
+              <span class="switch"><input type="checkbox" id="gpuOnly" /><span class="slot"></span></span>
+            </label>
+          </div>
+
+          <!-- 1b · Watch list -->
+          <div class="section">
+            <div class="sec-title">Watch list</div>
+            <div class="sec-desc">
+              Extra boxes to always show on the widget even when they don't match your name — an IP
+              (e.g. 203.0.113.7) or any part of a box name. You can also drop a box from here via
+              its detail window.
+            </div>
+            <div class="watch-add">
+              <input id="watch-input" class="input" type="text" placeholder="IP or name to follow" autocomplete="off" spellcheck="false" />
+              <button type="button" class="btn" id="watch-add-btn">Add</button>
+            </div>
+            <div class="watch-list" id="watch-list"></div>
+          </div>
+
+          <!-- 2 · Refresh interval -->
+          <div class="section">
+            <div class="sec-title">Refresh interval</div>
+            <div class="sec-desc">
+              How often the widget re-queries GCP for live boxes and GPU utilization.
+            </div>
+            <select id="refresh" class="select">
+              <option value="10">Every 10s</option>
+              <option value="30">Every 30s</option>
+              <option value="60">Every 60s</option>
+            </select>
+          </div>
+
+          <!-- 2b · Startup -->
+          <div class="section">
+            <div class="sec-title">Startup</div>
+            <div class="sec-desc">
+              Launch GCPilot automatically when you log in (registers a login item
+              — works when run from the installed GCPilot app).
+            </div>
+            <label class="toggle-row">
+              <span class="toggle-label">Launch at login</span>
+              <span class="switch"><input type="checkbox" id="launchAtLogin" /><span class="slot"></span></span>
+            </label>
+          </div>
+
+          <!-- 2c · Widget appearance -->
+          <div class="section">
+            <div class="sec-title">Widget appearance</div>
+            <div class="sec-desc">
+              Transparency of the floating widget. Drag any of its four corners to resize it —
+              the rounded, colored border stays at every size. Both are remembered across launches.
+            </div>
+            <div class="ctl-row">
+              <span class="ctl-label">Opacity</span>
+              <input type="range" id="widgetOpacity" min="30" max="100" step="5" />
+              <span class="ctl-val" id="widgetOpacity-val">100%</span>
+            </div>
+          </div>
+
+          <!-- 3 · Updates -->
+          <div class="section">
+            <div class="sec-title">Updates</div>
+            <div class="sec-desc">
+              Check GitHub for a newer version. When one exists, Update now pulls it,
+              rebuilds and relaunches — about a minute. The command below is the manual
+              equivalent, for when the rebuild can't run.
+            </div>
+            <div class="action-row">
+              <button type="button" class="btn" id="check-updates">Check for updates</button>
+              <button type="button" class="btn primary hidden" id="update-now">Update now</button>
+              <span class="status" id="update-status"></span>
+            </div>
+            <div class="hint" id="update-hint">In your GCPilot folder:  git pull &amp;&amp; tauri/install.sh</div>
+          </div>
+
+          <!-- 4 · Hardware-utilization alert -->
+          <div class="section">
+            <div class="sec-title">Hardware-utilization alert</div>
+            <div class="sec-desc">
+              Flag boxes whose hardware stays idle. Pick which readings count —
+              Both alerts only when GPU AND CPU are low, so a box busy on CPU
+              stays quiet — how to combine the box's GPUs (Min = any single GPU
+              low; Average = whole box), the % to alert below (0 = off), and how
+              long it must stay low → banner + sound. A reading a box never
+              reports (CPU needs the SSH probe) is skipped rather than blocking
+              the alert.
+            </div>
+            <div class="seg full" id="sources-seg">
+              <button type="button" data-sources="gpu">GPU</button>
+              <button type="button" data-sources="cpu">CPU</button>
+              <button type="button" data-sources="both">Both</button>
+            </div>
+            <div class="seg full" id="util-seg">
+              <button type="button" data-stat="average">Average</button>
+              <button type="button" data-stat="median">Median</button>
+              <button type="button" data-stat="min">Min</button>
+              <button type="button" data-stat="max">Max</button>
+            </div>
+            <label class="toggle-row">
+              <span class="toggle-label">Count network traffic as activity (a box downloading or uploading ≥ 1 MB/s isn't idle)</span>
+              <span class="switch"><input type="checkbox" id="alertCountsNet" /><span class="slot"></span></span>
+            </label>
+            <div class="ctl-row">
+              <span class="ctl-label">Alert below</span>
+              <input type="range" id="alertThreshold" min="0" max="100" step="5" />
+              <span class="ctl-val" id="alertThreshold-val">50%</span>
+            </div>
+            <div class="ctl-row" id="alert-dur-row">
+              <span class="ctl-label">Sustained for</span>
+              <div class="select-wrap inline">
+                <select id="alertDurationMin" class="select">
+                  <option value="1">1 min</option>
+                  <option value="2">2 min</option>
+                  <option value="5">5 min</option>
+                  <option value="10">10 min</option>
+                  <option value="15">15 min</option>
+                  <option value="30">30 min</option>
+                  <option value="60">60 min</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <!-- 4b · SSH probe -->
+          <div class="section">
+            <div class="sec-title">SSH probe</div>
+            <div class="sec-desc">
+              Every ~90 s the widget runs gcloud compute ssh on each box it shows (up
+              to 8 per poll) for live GPU and CPU readings, the only source of CPU %.
+              On a box or project without OS Login, gcloud adds your SSH key to its
+              metadata. Off while the identifier is empty, when the widget shows every
+              box in the projects. Machine details still probes the box it shows.
+            </div>
+            <label class="toggle-row">
+              <span class="toggle-label">Probe shown boxes over SSH</span>
+              <span class="switch"><input type="checkbox" id="sshProbe" /><span class="slot"></span></span>
+            </label>
+          </div>
+
+          <!-- 5 · Idle auto-close -->
+          <div class="section">
+            <div class="sec-title">Idle auto-close&nbsp;&nbsp;<span class="warnmark">&#9888;&#65038; deletes the box</span></div>
+            <div class="sec-desc">
+              When ON, a box that stays below this GPU % for this long is
+              automatically DELETED (local disk erased). Uses the same aggregation
+              as the alert above. Only boxes whose name has your identifier as a
+              dash-separated part, never watch-list boxes; off while the identifier is
+              empty. Off by default — use with care.
+            </div>
+            <label class="toggle-row">
+              <span class="toggle-label">Enable auto-close</span>
+              <span class="switch"><input type="checkbox" id="autoCloseEnabled" /><span class="slot"></span></span>
+            </label>
+            <div class="ctl-row" id="autoclose-thresh-row">
+              <span class="ctl-label">Idle below</span>
+              <input type="range" id="autoCloseThreshold" min="0" max="100" step="5" />
+              <span class="ctl-val" id="autoCloseThreshold-val">10%</span>
+            </div>
+            <div class="ctl-row" id="autoclose-dur-row">
+              <span class="ctl-label">For</span>
+              <div class="select-wrap inline">
+                <select id="autoCloseDurationMin" class="select">
+                  <option value="1">1 min</option>
+                  <option value="2">2 min</option>
+                  <option value="5">5 min</option>
+                  <option value="10">10 min</option>
+                  <option value="15">15 min</option>
+                  <option value="30">30 min</option>
+                  <option value="60">60 min</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <!-- 6 · Widget sections -->
+          <div class="section">
+            <div class="sec-title">Widget sections</div>
+            <div class="sec-desc">
+              Optional spend panels on the widget (off by default). When shown, each stays
+              collapsible right on the widget.
+            </div>
+            <label class="toggle-row">
+              <span class="toggle-label">Show accrued spend (day / week / month / 6mo / year)</span>
+              <span class="switch"><input type="checkbox" id="accruedSpendOn" /><span class="slot"></span></span>
+            </label>
+          </div>
+
+          <!-- 6b · Leaderboard -->
+          <div class="section">
+            <div class="sec-title">Leaderboard</div>
+            <div class="sec-desc">
+              Per-user ranking across every box in the scanned projects (GPU boxes only when that is
+              on), over the chosen window.
+            </div>
+            <label class="toggle-row">
+              <span class="toggle-label">Show spend per user</span>
+              <span class="switch"><input type="checkbox" id="leaderboardOn" /><span class="slot"></span></span>
+            </label>
+            <div class="seg full" id="leader-seg">
+              <button type="button" data-period="Weekly">Weekly</button>
+              <button type="button" data-period="Monthly">Monthly</button>
+              <button type="button" data-period="6-month">6-month</button>
+              <button type="button" data-period="Yearly">Yearly</button>
+            </div>
+            <div class="ctl-row" id="leader-n-row">
+              <span class="ctl-label">Top</span>
+              <div class="select-wrap inline">
+                <select id="leaderboardN" class="select">
+                  <option value="3">3</option>
+                  <option value="4">4</option>
+                  <option value="5">5</option>
+                  <option value="6">6</option>
+                  <option value="8">8</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <!-- 7 · Notifications -->
+          <div class="section">
+            <div class="sec-title">Notifications</div>
+            <div class="sec-desc">
+              On-screen banners when a tracked box is preempted/deleted (orange) or
+              a new box becomes ready (green).
+            </div>
+            <label class="toggle-row">
+              <span class="toggle-label">Preemption / box-ready banners</span>
+              <span class="switch"><input type="checkbox" id="notifyOn" /><span class="slot"></span></span>
+            </label>
+          </div>
+
+          <!-- 8 · Slack alerts -->
+          <div class="section">
+            <div class="sec-title">Slack alerts</div>
+            <div class="sec-desc">
+              Paste a Slack Incoming Webhook URL to also send low-util alerts,
+              auto-close, and preemption/ready events to a channel. Empty = off.
+              Create one at api.slack.com → Incoming Webhooks. Kept in the OS
+              keychain, never in the settings file.
+            </div>
+            <!-- masked: anyone holding the URL can post to the channel (screen shares) -->
+            <input id="slackWebhook" class="input" type="password" placeholder="https://hooks.slack.com/services/…" autocomplete="off" spellcheck="false" />
+            <div class="action-row">
+              <button type="button" class="btn" id="slack-test">Send test message</button>
+            </div>
+          </div>
+
+          <!-- 9 · Manual pricing -->
+          <div class="section">
+            <div class="sec-title">Manual pricing (optional)</div>
+            <div class="sec-desc">
+              On-demand is priced live per-region from the catalog — only add an
+              override for real observed SPOT rates (H100 / A100-80GB spot in the
+              catalog is unreliable) or types it can't price — type any machine
+              type, or pick a GPU one. Region-scoped: an override applies only to
+              that region; other regions keep using the catalog.
+            </div>
+            <label class="toggle-row">
+              <span class="toggle-label">Live prices from GCP Cloud Billing Catalog</span>
+              <span class="switch"><input type="checkbox" id="useBillingCatalog" /><span class="slot"></span></span>
+            </label>
+            <div class="sub-note">
+              Authoritative per-region prices incl. real spot (fixes H100/A100-80GB
+              spot). Needs the Cloud Billing API (cloudbilling.googleapis.com)
+              enabled, on the service-account key's project when a key is set;
+              falls back to the SkyPilot catalog if unavailable.
+            </div>
+            <div class="seg" id="price-seg">
+              <button type="button" data-spot="1">Spot</button>
+              <button type="button" data-spot="0">On-demand</button>
+            </div>
+            <div class="ov-list" id="override-list"></div>
+            <input id="new-price-region" class="input" type="text" placeholder="region (e.g. us-central1)" autocomplete="off" spellcheck="false" />
+            <div class="add-row">
+              <input id="new-price-type" class="input grow" type="text" list="price-types" placeholder="machine type" autocomplete="off" spellcheck="false" />
+              <datalist id="price-types"></datalist>
+              <input id="new-price-str" class="input pricein" type="number" min="0" step="0.01" placeholder="$/hr" />
+              <button type="button" class="btn" id="set-price">Set</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="tab-connection" class="hidden">
+          <!-- 10 · GCP connection -->
+          <div class="section">
+            <div class="sec-title">GCP connection</div>
+            <div class="sec-desc">
+              Organization name (shown by the title) and projects to scan
+              (comma-separated). A service-account key in the OS keychain (service
+              "GCPilot", account "saKey") is used first, else the JSON key file below;
+              with neither, your gcloud login.
+            </div>
+            <div class="stack">
+              <input id="orgName" class="input" type="text" placeholder="organization name" autocomplete="off" spellcheck="false" />
+              <input id="projectIDs" class="input" type="text" placeholder="project-a, project-b" autocomplete="off" spellcheck="false" />
+              <input id="saKeyPath" class="input" type="text" placeholder="/path/to/service-account.json  (optional)" autocomplete="off" spellcheck="false" />
+            </div>
+          </div>
+
+          <!-- 11 · Cloud Billing export -->
+          <div class="section">
+            <div class="sec-title">Cloud Billing export (BigQuery, optional)</div>
+            <div class="sec-desc">
+              Billing-exact costs. Enable your billing account's DETAILED usage-cost export to
+              BigQuery, then paste the table id. Off = costs are reconstructed from audit logs
+              (directional).
+            </div>
+            <label class="toggle-row">
+              <span class="toggle-label">Use BigQuery billing export</span>
+              <span class="switch"><input type="checkbox" id="billingEnabled" /><span class="slot"></span></span>
+            </label>
+            <div class="stack" id="billing-fields">
+              <input id="billingTable" class="input" type="text" placeholder="project.dataset.gcp_billing_export_resource_v1_XXXXXX" autocomplete="off" spellcheck="false" />
+              <input id="billingProject" class="input" type="text" placeholder="query project (optional — defaults to the table's project)" autocomplete="off" spellcheck="false" />
+            </div>
+          </div>
+
+          <!-- 12 · Provisioning -->
+          <div class="section">
+            <div class="sec-title">Provisioning (create machine)</div>
+            <div class="sec-desc">
+              Needed only to create boxes from the app. All deployment-specific —
+              nothing is baked into the code. Project + boot image are required;
+              the rest are optional (leave blank to skip). A boot image of the form
+              projects/P/global/images/family/F uses that family's newest image. A
+              subnet project makes the subnet a shared-VPC one. Zones, when set, are
+              the only zones a create tries. Spot termination is what GCP does to a
+              preempted spot box, or one at its Run-for cap. SSH via also applies to
+              the GPU probe, Copy SSH and Open in Terminal. Create flags are set in the
+              settings file (provisionCreateFlags) and only shown here.
+            </div>
+            <div id="profile-note" class="sub-note warn hidden"></div>
+            <div class="stack">
+              <div class="labeled">
+                <span class="lbl">Project</span>
+                <input id="provisionProject" class="input" type="text" placeholder="project to create in" autocomplete="off" spellcheck="false" />
+              </div>
+              <div class="labeled">
+                <span class="lbl">Boot image</span>
+                <input id="provisionImage" class="input" type="text" placeholder="projects/…/global/images/… or a family" autocomplete="off" spellcheck="false" />
+              </div>
+              <div class="labeled">
+                <span class="lbl">Service acct</span>
+                <input id="provisionServiceAccount" class="input" type="text" placeholder="sa@project.iam…  (blank = default)" autocomplete="off" spellcheck="false" />
+              </div>
+              <div class="labeled">
+                <span class="lbl">Startup URL</span>
+                <input id="provisionStartupScript" class="input" type="text" placeholder="gs://… or https://…" autocomplete="off" spellcheck="false" />
+              </div>
+              <div class="labeled">
+                <span class="lbl">Extra metadata</span>
+                <input id="provisionExtraMetadata" class="input" type="text" placeholder="k=v,k=v" autocomplete="off" spellcheck="false" />
+              </div>
+              <div class="labeled">
+                <span class="lbl">Network</span>
+                <input id="provisionNetwork" class="input" type="text" placeholder="default" autocomplete="off" spellcheck="false" />
+              </div>
+              <div class="labeled">
+                <span class="lbl">Subnet</span>
+                <input id="provisionSubnet" class="input" type="text" placeholder="subnet name, {region} = the zone's  (optional)" autocomplete="off" spellcheck="false" />
+              </div>
+              <div class="labeled">
+                <span class="lbl">Subnet project</span>
+                <input id="provisionSubnetProject" class="input" type="text" placeholder="shared-VPC host  (blank = same)" autocomplete="off" spellcheck="false" />
+              </div>
+              <div class="labeled">
+                <span class="lbl">Labels</span>
+                <input id="provisionLabels" class="input" type="text" placeholder="k=v,k2=v2" autocomplete="off" spellcheck="false" />
+              </div>
+              <div class="labeled">
+                <span class="lbl">Network tags</span>
+                <input id="provisionNetworkTags" class="input" type="text" placeholder="tag-a,tag-b" autocomplete="off" spellcheck="false" />
+              </div>
+              <div class="labeled">
+                <span class="lbl">Zones</span>
+                <input id="provisionZones" class="input" type="text" placeholder="us-central1-a, europe-west4-b  (blank = each type's built-in list)" autocomplete="off" spellcheck="false" />
+              </div>
+              <!-- Read-only (form() leaves it out), so a value Load… or the team template brought in is seen. -->
+              <div class="labeled">
+                <span class="lbl">Create flags</span>
+                <span id="provisionCreateFlags" class="hint"></span>
+              </div>
+              <div class="labeled">
+                <span class="lbl">Spot termination</span>
+                <div class="select-wrap">
+                  <select id="provisionSpotTermination" class="select">
+                    <option value="DELETE">delete the box</option>
+                    <option value="STOP">stop it (disk kept, still billed)</option>
+                  </select>
+                </div>
+              </div>
+              <div class="labeled">
+                <span class="lbl">SSH via</span>
+                <div class="select-wrap">
+                  <select id="provisionSSHVia" class="select">
+                    <option value="auto">auto (gcloud decides)</option>
+                    <option value="iap">IAP tunnel</option>
+                    <option value="internal">internal IP</option>
+                  </select>
+                </div>
+              </div>
+              <label class="toggle-row">
+                <span class="toggle-label">External IP</span>
+                <span class="switch"><input type="checkbox" id="provisionExternalIP" /><span class="slot"></span></span>
+              </label>
+              <label class="toggle-row">
+                <span class="toggle-label">OS Login</span>
+                <span class="switch"><input type="checkbox" id="provisionOSLogin" /><span class="slot"></span></span>
+              </label>
+              <label class="toggle-row">
+                <span class="toggle-label">Install GPU driver (Deep Learning VM images)</span>
+                <span class="switch"><input type="checkbox" id="provisionInstallGPUDriver" /><span class="slot"></span></span>
+              </label>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="footer">
+        <button type="button" class="btn" id="load-file" title="Import shareable settings (projects, provisioning, billing, pricing) from a JSON file.">Load…</button>
+        <button type="button" class="btn" id="save-file" title="Export shareable settings to Downloads/gcpilot-settings.json to share with teammates. Excludes your identifier, Slack webhook, and alert prefs.">Save to Downloads</button>
+        <input type="file" id="load-input" accept=".json,application/json" class="hidden" />
+        <span class="status grow" id="file-status"></span>
+        <button type="button" class="btn" id="cancel">Cancel</button>
+        <button type="button" class="btn primary" id="save">Save</button>
+      </div>
+    </div>
+
+    <script src="common.js"></script>
+    <script src="settings.js"></script>
+  </body>
+</html>

@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>GCPilot</title>
+    <link rel="stylesheet" href="base.css" />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <!-- card = frame that always fills the window (border wraps at any W×H); #inner = content
+         (fluid width so names reflow; scaled below the baseline width for the compact default). -->
+    <div id="card" class="card">
+      <div id="inner">
+        <!-- header -->
+        <div class="header">
+          <div id="pill" class="pill" data-tip="">
+            <span id="pill-dot" class="dot"></span>
+            <span id="pill-text" class="pill-text">connecting…</span>
+          </div>
+          <div class="title" id="title" data-tip="">
+            <span class="title-name"><span>G</span><span class="faint">PU </span><span>C</span><span class="faint">loud </span><span>Pilot</span></span>
+          </div>
+          <div class="clock" id="clock">--:--</div>
+        </div>
+
+        <!-- provision status banner -->
+        <div id="provision" class="provision hidden">
+          <span id="provision-text"></span>
+          <button class="x no-drag" id="provision-dismiss">✕</button>
+        </div>
+
+        <!-- body: error or live -->
+        <div id="body"></div>
+      </div>
+    </div>
+
+    <!-- resize grips: drag any corner to resize BOTH dimensions (native diagonal).
+         Window min-height = content, so height can only grow past the content, never clip it. -->
+    <div class="grip grip-nw" data-dir="NorthWest"></div>
+    <div class="grip grip-ne" data-dir="NorthEast"></div>
+    <div class="grip grip-sw" data-dir="SouthWest"></div>
+    <div class="grip grip-se" data-dir="SouthEast"><span class="grip-hint">⤡</span></div>
+
+    <!-- custom hover tooltip -->
+    <div id="tooltip" class="tooltip hidden">
+      <span id="tip-text"></span>
+      <button id="tip-copy" class="tip-copy no-drag" title="Copy this text">⧉</button>
+    </div>
+
+    <script src="common.js"></script>
+    <script src="app.js"></script>
+  </body>
+</html>

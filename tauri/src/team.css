@@ -1,0 +1,105 @@
+/* GCPilot — Team GPU usage window. Ports TeamView.swift into a small decorated
+   window: opaque dark card, monospaced, scrollable. Read-only whole-org view.
+   Palette in base.css. */
+html,
+body {
+  background: var(--body-bg);
+  font-size: 11px;
+}
+body {
+  min-height: 100vh;
+  padding: 16px;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+/* VStack(alignment: .leading, spacing: 12) */
+.win {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 12px;
+}
+
+/* header: "<n> boxes · <g> GPUs · $<hr>/hr" — size 12, semibold, monospaced */
+.summary {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--fg);
+}
+
+/* one user group: VStack(alignment: .leading, spacing: 2) */
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+/* group header: HStack { user  Spacer  $<hr>/hr } */
+.ghead {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.guser {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--fg);
+}
+.grate {
+  margin-left: auto;
+  font-size: 11px;
+  color: var(--mut);
+}
+
+/* per-box row: HStack(spacing: 8) — all size-11 monospaced */
+.row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+}
+
+/* name — lineLimit(1) + truncationMode(.middle), via a fixed tail + ellipsized head */
+.name {
+  display: flex;
+  min-width: 0;
+  flex: 0 1 auto;
+  color: var(--fg);
+}
+.nhead {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ntail {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+/* Spacer(minLength: 6) */
+.spacer {
+  min-width: 6px;
+}
+
+.label {
+  flex: 0 0 auto;
+  color: var(--mut);
+}
+.util {
+  flex: 0 0 40px;
+  width: 40px;
+  text-align: right;
+}
+.rate {
+  flex: 0 0 56px;
+  width: 56px;
+  text-align: right;
+  color: var(--mut);
+}
+
+/* util tint (base.css); no reading = secondary */
+.u-null {
+  color: var(--mut);
+}

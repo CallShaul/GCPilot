@@ -1,0 +1,278 @@
+/* GCPilot — Add-machine window (and Create price alert, and the update popup). Decorated (real)
+   window, opaque dark theme; palette and shared controls in base.css. */
+html,
+body {
+  background: var(--body-bg);
+  font-size: 13px;
+}
+body {
+  min-height: 100vh;
+  padding: 18px 20px 20px;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+.win {
+  max-width: 440px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+}
+
+.title {
+  font-family: var(--rounded);
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: 0.2px;
+  color: var(--fg);
+}
+
+/* ---------- form grid ---------- */
+.form {
+  display: grid;
+  grid-template-columns: 78px 1fr;
+  align-items: center;
+  column-gap: 12px;
+  row-gap: 11px;
+}
+.flabel {
+  font-size: 12px;
+  color: var(--mut);
+}
+
+/* stepper */
+.stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.stepper button {
+  width: 28px;
+  height: 28px;
+  font-size: 16px;
+  line-height: 1;
+  color: var(--fg);
+  background: var(--field-bg);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  cursor: pointer;
+}
+.stepper button:hover {
+  background: var(--field-bg-hi);
+  border-color: var(--border-hi);
+}
+.stepper input {
+  width: 68px;
+  font-family: var(--mono);
+  font-size: 13px;
+  text-align: center;
+  color: var(--fg);
+  background: var(--field-bg);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  padding: 6px 6px;
+  -moz-appearance: textfield;
+}
+.stepper input::-webkit-outer-spin-button,
+.stepper input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+.stepper .unit {
+  font-size: 12px;
+  color: var(--mut);
+}
+
+/* ---------- capacity line ---------- */
+.capacity {
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--mut);
+}
+.capacity.empty {
+  color: var(--amber);
+}
+
+/* ---------- price by region ---------- */
+.price {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.price-head {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+.price-title {
+  font-size: 11.5px;
+  color: var(--mut);
+}
+.price-loading {
+  font-size: 10.5px;
+  color: var(--dim);
+}
+.price-mode {
+  font-size: 10.5px;
+  color: var(--dim);
+}
+.price-list {
+  max-height: 168px;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--field-bg);
+  padding: 3px;
+}
+.prow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 6px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.prow:hover {
+  background: rgba(255, 255, 255, 0.045);
+}
+.prow.picked {
+  background: rgba(245, 184, 61, 0.15);
+}
+.prow .dot {
+  flex: 0 0 auto;
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;   /* a checkbox: several regions can be pinned at once */
+  border: 1.5px solid var(--mut);
+  box-sizing: border-box;
+}
+.prow .dot.on {
+  border-color: var(--amber);
+  background: var(--amber);
+}
+.price-caption .pick {
+  color: var(--amber);
+  cursor: pointer;
+  margin-right: 6px;
+}
+.prow .pregion {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--fg);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.prow .cheapest {
+  font-size: 9px;
+  color: var(--green);
+  letter-spacing: 0.3px;
+}
+/* aligned availability / preemption / price columns (headers in .col-head must match these widths) */
+.prow .c-avail,
+.col-head .ch-avail {
+  flex: 0 0 auto;
+  width: 62px;
+  text-align: right;
+}
+.prow .c-preempt,
+.col-head .ch-preempt {
+  flex: 0 0 auto;
+  width: 62px;
+  text-align: right;
+}
+.prow .c-quota,
+.col-head .ch-quota {
+  flex: 0 0 auto;
+  width: 64px;
+  text-align: right;
+}
+.prow .pprice,
+.col-head .ch-price {
+  flex: 0 0 auto;
+  width: 74px;
+  text-align: right;
+  font-family: var(--mono);
+  font-size: 12px;
+}
+/* column-header row */
+.col-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 6px 4px;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 2px;
+}
+.col-head span {
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+  color: var(--dim);
+}
+.col-head .ch-region {
+  flex: 1 1 auto;
+  padding-left: 20px; /* clears the row's status dot */
+  text-align: left;
+}
+.prow .pprice.fg {
+  color: var(--fg);
+}
+.prow .pprice.green {
+  color: var(--green);
+}
+.prow .pprice.dim {
+  color: var(--mut);
+}
+/* availability badges (obtainability ◍ + 30-day preemption ⚡) from the GCP advice API */
+.prow .pmeta {
+  font-family: var(--mono);
+  font-size: 10px;
+  white-space: nowrap;
+}
+.prow .pmeta.green {
+  color: var(--green);
+}
+.prow .pmeta.amber {
+  color: var(--amber);
+}
+.prow .pmeta.red {
+  color: var(--red);
+}
+.prow .pmeta.dim {
+  color: var(--dim);
+}
+.price-caption {
+  font-size: 9.5px;
+  line-height: 1.4;
+  color: var(--dim);
+}
+
+/* ---------- name preview + notes ---------- */
+.name-preview {
+  font-family: var(--mono);
+  font-size: 13.5px;
+  color: var(--amber);
+  word-break: break-all;
+}
+.cpu-note {
+  font-size: 11px;
+  color: var(--mut);
+}
+.desc {
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--mut);
+}
+
+/* ---------- actions ---------- */
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  padding-top: 2px;
+}

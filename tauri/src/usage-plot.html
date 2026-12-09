@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Usage over time</title>
+    <link rel="stylesheet" href="base.css" />
+    <link rel="stylesheet" href="usage-plot.css" />
+  </head>
+  <body>
+    <div class="win">
+      <div class="head">
+        <span class="h-title">Usage over time</span>
+        <span class="spacer"></span>
+        <div class="seg" id="metric-seg">
+          <button type="button" data-gpus="0" class="active">$/hr</button>
+          <button type="button" data-gpus="1">GPUs</button>
+        </div>
+      </div>
+
+      <div class="seg full" id="range-seg">
+        <button type="button" data-hours="168">Weekly</button>
+        <button type="button" data-hours="730" class="active">Monthly</button>
+        <button type="button" data-hours="4380">6-month</button>
+        <button type="button" data-hours="8760">Yearly</button>
+      </div>
+
+      <div class="chart-wrap">
+        <canvas id="chart"></canvas>
+        <div class="chart-empty" id="chart-empty">loading history…</div>
+      </div>
+
+      <div class="caption" id="caption"></div>
+    </div>
+
+    <script src="common.js"></script>
+    <script src="autofit.js"></script>
+    <script src="usage-plot.js"></script>
+  </body>
+</html>

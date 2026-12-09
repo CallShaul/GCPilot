@@ -1,0 +1,185 @@
+/* GCPilot — Commitment Advisor window. Ports AdvisorView.swift into a small
+   decorated window: opaque dark card, monospaced; palette in base.css.
+   Advisory only — this window never buys anything. */
+html,
+body {
+  background: var(--body-bg);
+  font-size: 13px;
+}
+body {
+  min-height: 100vh;
+  padding: 18px;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+.win {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+/* ---------- header ---------- */
+.title {
+  font-family: var(--rounded);
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--fg);
+}
+.subtitle {
+  font-family: var(--sans);
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--mut);
+}
+
+/* ---------- non-cancellable warning ---------- */
+.warn {
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.45;
+  color: #fff;
+  background: #bd2e26;
+  border-radius: 8px;
+  padding: 10px;
+}
+
+/* ---------- risk slider ---------- */
+.risk-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.risk-label {
+  flex: 0 0 auto;
+  font-size: 13px;
+  color: var(--fg);
+}
+input#risk {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 4px;
+  accent-color: var(--amber);
+  cursor: pointer;
+}
+.risk-word {
+  flex: 0 0 auto;
+  width: 90px;
+  text-align: right;
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--mut);
+}
+
+/* ---------- report body ---------- */
+.report {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.muted {
+  font-family: var(--sans);
+  font-size: 11px;
+  color: var(--mut);
+}
+.total {
+  font-family: var(--mono);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--fg);
+}
+
+/* ---------- rec card ---------- */
+.rec {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.05);
+}
+.rec-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.rec-title {
+  flex: 1 1 auto;
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--fg);
+}
+.cap {
+  flex: 0 0 auto;
+  font-family: var(--sans);
+  font-size: 9px;
+  font-weight: 500;
+  color: var(--fg);
+  padding: 2px 6px;
+  border-radius: 999px;
+}
+.cap.gray {
+  background: rgba(140, 148, 161, 0.22);
+}
+.cap.green {
+  background: rgba(61, 207, 143, 0.22);
+}
+.rec-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.rec-rec {
+  flex: 1 1 auto;
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--fg);
+}
+.rec-save {
+  flex: 0 0 auto;
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--green);
+}
+.rec-liab {
+  font-family: var(--mono);
+  font-size: 9px;
+  color: var(--mut);
+}
+.rec-rationale {
+  font-family: var(--sans);
+  font-size: 10px;
+  line-height: 1.4;
+  color: var(--mut);
+}
+
+/* ---------- caveats ---------- */
+.caveats {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.caveats li {
+  font-family: var(--mono);
+  font-size: 9px;
+  line-height: 1.4;
+  color: var(--mut);
+}
+.caveats li::before {
+  content: "• ";
+}
+
+/* ---------- console link ---------- */
+.cud-link {
+  font-family: var(--sans);
+  font-size: 11px;
+  color: var(--green);
+  text-decoration: none;
+  cursor: pointer;
+}
+.cud-link:hover {
+  text-decoration: underline;
+}

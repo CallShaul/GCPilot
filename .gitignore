@@ -1,0 +1,12 @@
+.build/
+target/
+.DS_Store
+GCPilot.app/
+
+# Local team/deployment config — real infra values, never commit (copy from gcpilot-settings.example.json)
+gcpilot-settings.json
+
+# Local service-account keys — never commit
+*.sa.json
+key.json
+sa-key.json

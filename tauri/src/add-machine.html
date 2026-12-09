@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Add machine</title>
+    <link rel="stylesheet" href="base.css" />
+    <link rel="stylesheet" href="add-machine.css" />
+  </head>
+  <body>
+    <div class="win">
+      <h1 class="title">Add machine</h1>
+
+      <div class="form">
+        <label class="flabel" for="profile" id="profile-label" style="display:none">Environment</label>
+        <div class="select-wrap" id="profile-wrap" style="display:none">
+          <select id="profile" class="select"></select>
+        </div>
+
+        <label class="flabel" for="gpu">Type</label>
+        <div class="select-wrap">
+          <select id="gpu" class="select"></select>
+        </div>
+
+        <label class="flabel" id="count-label">Count</label>
+        <div class="seg" id="count-seg"></div>
+
+        <span class="flabel">Pricing</span>
+        <div class="seg" id="pricing-seg">
+          <button type="button" data-prov="spot" class="active">Spot</button>
+          <button type="button" data-prov="on-demand">On-demand</button>
+        </div>
+
+        <!-- Run for: --max-run-duration; at the cap GCP deletes (or stops) the box per Settings. -->
+        <label class="flabel" id="run-hours-label" for="run-hours">Run for</label>
+        <div class="select-wrap" id="run-hours-wrap">
+          <select id="run-hours" class="select" title="Hard run-time cap: when it's reached, GCP ends the box with the spot-termination action from Settings (DELETE by default).">
+            <option value="0" selected>no cap</option>
+            <option value="1">1h</option>
+            <option value="2">2h</option>
+            <option value="4">4h</option>
+            <option value="8">8h</option>
+            <option value="12">12h</option>
+            <option value="24">1d</option>
+            <option value="48">2d</option>
+            <option value="72">3d</option>
+            <option value="168">7d</option>
+          </select>
+        </div>
+
+        <label class="flabel" for="area">Area</label>
+        <div class="select-wrap">
+          <select id="area" class="select">
+            <option>All areas</option>
+            <option>US only</option>
+            <option>International</option>
+            <option>Americas</option>
+            <option>Europe</option>
+            <option>Asia-Pacific</option>
+            <option>Middle East</option>
+            <option>Africa</option>
+          </select>
+        </div>
+
+        <span class="flabel">Boot disk</span>
+        <div class="stepper">
+          <button type="button" id="boot-dec" aria-label="decrease">−</button>
+          <input id="boot" type="number" min="20" max="4000" step="1" value="100" />
+          <span class="unit">GB</span>
+          <button type="button" id="boot-inc" aria-label="increase">+</button>
+        </div>
+
+        <label class="flabel" for="suffix">Name</label>
+        <input id="suffix" class="input" type="text" placeholder="suffix" autocomplete="off" spellcheck="false" />
+      </div>
+
+      <div class="capacity" id="capacity"></div>
+
+      <div class="price hidden" id="price-block">
+        <div class="price-head">
+          <span class="price-title">Price by region</span>
+          <span class="price-loading hidden" id="price-loading">· pricing…</span>
+          <span class="spacer"></span>
+          <span class="price-mode" id="price-mode">spot</span>
+        </div>
+        <div class="col-head">
+          <span class="ch-region">Region</span>
+          <span class="ch-avail" title="Spot only — the advice API takes no on-demand. Obtainability (0–100%). GCP's own estimate — from the Compute advice.capacity API — of the chance a create request for this exact machine type succeeds in this region right now. Green ≥70%, amber ≥30%, red below.">Avail</span>
+          <span class="ch-preempt" title="Spot only — on-demand boxes are never preempted. Spot preemption rate. Mean of the last 30 daily preemption rates for this machine type in the region's best zone — each day's rate is the share of running spot VMs GCP reclaimed — from the advice.capacityHistory API. Lower is better; green ≤15%, amber ≤40%, red above.">Preempt</span>
+          <span class="ch-quota" title="GCE GPU quota left in this region for the current pricing model (spot and on-demand draw from separate quotas). &quot;no quota&quot; = a confirmed zero limit — creating here always fails regardless of capacity or retries. &quot;—&quot; = quota couldn't be resolved for this GPU.">Quota</span>
+          <span class="ch-price">$/hr</span>
+        </div>
+        <div class="price-list" id="price-list"></div>
+        <div class="price-caption" id="price-caption"></div>
+      </div>
+
+      <div class="name-preview" id="name-preview"></div>
+      <div class="cpu-note hidden" id="cpu-note"></div>
+      <div class="desc" id="desc"></div>
+
+      <div class="actions">
+        <button type="button" class="btn" id="cancel">Cancel</button>
+        <button type="button" class="btn primary" id="create" disabled>Create</button>
+      </div>
+    </div>
+
+    <script src="common.js"></script>
+    <script src="autofit.js"></script>
+    <script src="provision-form.js"></script>
+    <script src="add-machine.js"></script>
+  </body>
+</html>

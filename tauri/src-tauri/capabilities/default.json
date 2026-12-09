@@ -1,0 +1,13 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "The frontend needs only events, its window's position and size and the cursor (core:window:default), and the widget's drag and corner resize (start-dragging, start-resize-dragging, set-min-size); all other window/GCP work runs in Rust commands.",
+  "windows": ["widget", "add-machine", "settings", "detail", "usage-plot", "team", "advisor", "toast", "traytip", "price-alert"],
+  "permissions": [
+    "core:event:default",
+    "core:window:default",
+    "core:window:allow-start-dragging",
+    "core:window:allow-start-resize-dragging",
+    "core:window:allow-set-min-size"
+  ]
+}

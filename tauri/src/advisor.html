@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Commitment Advisor</title>
+    <link rel="stylesheet" href="base.css" />
+    <link rel="stylesheet" href="advisor.css" />
+  </head>
+  <body>
+    <div class="win">
+      <h1 class="title">Commitment Advisor</h1>
+      <p class="subtitle">
+        Advisory only — this never buys anything. GPU-aware CUD guidance from
+        your billing account's observed usage.
+      </p>
+
+      <!-- non-cancellable warning (always shown) -->
+      <div class="warn" id="warn"></div>
+
+      <!-- risk slider (maps to floor percentile) -->
+      <div class="risk-row">
+        <span class="risk-label">Risk</span>
+        <input
+          type="range"
+          id="risk"
+          min="3"
+          max="30"
+          step="1"
+          value="7"
+          aria-label="Risk"
+        />
+        <span class="risk-word" id="risk-word">conservative</span>
+      </div>
+
+      <!-- loading text OR total + rec cards + caveats + console link -->
+      <div class="report" id="report"></div>
+    </div>
+
+    <script src="common.js"></script>
+    <script src="autofit.js"></script>
+    <script src="advisor.js"></script>
+  </body>
+</html>

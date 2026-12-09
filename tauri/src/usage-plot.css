@@ -1,0 +1,74 @@
+/* GCPilot — Usage-plot window. Ports UsagePlotView.swift into a small decorated
+   window: opaque dark card, monospaced, one stepped area+line chart on a
+   <canvas>; palette and shared controls in base.css. */
+html,
+body {
+  background: var(--body-bg);
+  font-size: 13px;
+}
+body {
+  min-height: 100vh;
+  padding: 14px 16px 16px;
+  overflow: hidden;
+}
+
+.win {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* ---------- header: title + $/hr|GPUs toggle ---------- */
+.head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.h-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--fg);
+}
+
+/* ---------- segmented controls: the compact size of base.css's ---------- */
+.seg.full {
+  width: 100%;
+}
+.seg button {
+  font-size: 10.5px;
+  padding: 5px 9px;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+/* ---------- chart ---------- */
+.chart-wrap {
+  position: relative;
+  height: 200px;
+  background: var(--field-bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+}
+#chart {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.chart-empty {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  color: var(--mut);
+  pointer-events: none;
+}
+
+/* ---------- caption ---------- */
+.caption {
+  font-size: 10px;
+  line-height: 1.4;
+  color: var(--mut);
+}

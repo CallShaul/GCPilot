@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Create price alert</title>
+    <link rel="stylesheet" href="base.css" />
+    <link rel="stylesheet" href="add-machine.css" />
+    <style>
+      /* alert-specific bits layered over the shared Add-machine styles */
+      .pa-target { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--fg); }
+      .pa-target input { width: 90px; }
+      .pa-actions { display: flex; flex-direction: column; gap: 6px; }
+      .pa-actions label { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--fg); cursor: pointer; }
+      .pa-hint { font-size: 10px; color: var(--dim); line-height: 1.4; }
+      .pa-divider { display: flex; align-items: center; gap: 8px; font-size: 10px; color: var(--dim); text-transform: uppercase; letter-spacing: 0.5px; margin: 10px 0 2px; }
+      .pa-divider::before, .pa-divider::after { content: ""; flex: 1 1 auto; height: 1px; background: var(--border); }
+      .pa-cheaper .sec-desc { font-size: 10.5px; color: var(--dim); line-height: 1.4; margin-bottom: 6px; }
+      .pa-swap { display: flex; align-items: flex-start; gap: 8px; font-size: 11.5px; color: var(--fg); cursor: pointer; margin-top: 6px; line-height: 1.35; }
+      .pa-swap input { margin-top: 2px; }
+    </style>
+  </head>
+  <body>
+    <div class="win">
+      <h1 class="title">Create price alert</h1>
+
+      <div class="form">
+        <label class="flabel" for="profile" id="profile-label" style="display:none">Environment</label>
+        <div class="select-wrap" id="profile-wrap" style="display:none">
+          <select id="profile" class="select"></select>
+        </div>
+
+        <label class="flabel" for="gpu">Type</label>
+        <div class="select-wrap">
+          <select id="gpu" class="select"></select>
+        </div>
+
+        <label class="flabel" id="count-label">Count</label>
+        <div class="seg" id="count-seg"></div>
+
+        <span class="flabel">Pricing</span>
+        <div class="seg" id="pricing-seg">
+          <button type="button" data-prov="spot" class="active">Spot</button>
+          <button type="button" data-prov="on-demand">On-demand</button>
+        </div>
+
+        <label class="flabel" for="area">Area</label>
+        <div class="select-wrap">
+          <select id="area" class="select">
+            <option>All areas</option>
+            <option>US only</option>
+            <option>International</option>
+            <option>Americas</option>
+            <option>Europe</option>
+            <option>Asia-Pacific</option>
+            <option>Middle East</option>
+            <option>Africa</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- read-only reference: current price / availability / preemption per region -->
+      <div class="price hidden" id="price-block">
+        <div class="price-head">
+          <span class="price-title">Current status (reference)</span>
+          <span class="price-loading hidden" id="price-loading">· loading…</span>
+          <span class="spacer"></span>
+          <span class="price-mode" id="price-mode">spot</span>
+        </div>
+        <div class="col-head">
+          <span class="ch-region">Region</span>
+          <span class="ch-avail" title="Obtainability (0–100%). GCP's estimate from the Compute advice.capacity API of the chance a create succeeds in this region now. Green ≥70%, amber ≥30%, red below.">Avail</span>
+          <span class="ch-preempt" title="Mean of the last 30 daily spot preemption rates for this machine type in the region's best zone (advice.capacityHistory). Lower is better.">Preempt</span>
+          <span class="ch-price">$/hr</span>
+        </div>
+        <div class="price-list" id="price-list"></div>
+      </div>
+
+      <div class="form" style="margin-top: 4px">
+        <span class="flabel">Alert target</span>
+        <div class="pa-target">
+          <span>Notify when obtainable at ≤ $</span>
+          <input id="target" class="input" type="number" min="0" step="0.5" />
+          <span>/hr</span>
+        </div>
+
+        <span class="flabel">When it hits</span>
+        <div class="pa-actions">
+          <label><input type="radio" name="action" value="notify" checked /> Notify me (sound + popup)</label>
+          <label><input type="radio" name="action" value="create" /> Create the box automatically</label>
+        </div>
+
+        <span class="flabel" id="boot-label" style="display:none">Boot disk</span>
+        <div class="stepper" id="boot-row" style="display:none">
+          <button type="button" id="boot-dec" aria-label="decrease">−</button>
+          <input id="boot" type="number" min="20" max="4000" step="1" value="100" />
+          <span class="unit">GB</span>
+          <button type="button" id="boot-inc" aria-label="increase">+</button>
+        </div>
+      </div>
+
+      <div class="pa-hint" id="pa-hint"></div>
+
+      <div class="pa-cheaper">
+        <div class="pa-divider">or watch my hardware</div>
+        <div class="sec-desc">
+          Fires when a box whose name has your identifier as a dash-separated part, in the
+          provisioning project, could be had cheaper elsewhere for the same hardware + pricing model
+          (never a watch-listed box, and none while the identifier is empty). Uses the Area above to
+          decide which regions to check.
+        </div>
+        <div class="pa-target">
+          <span>Alert when cheaper by ≥ $</span>
+          <input id="margin" class="input" type="number" min="0" step="0.5" value="1" />
+          <span>/hr</span>
+        </div>
+        <label class="pa-swap">
+          <input type="checkbox" id="swap" />
+          <span>⚠︎ Auto-swap: create the cheaper box from the active provisioning profile (project,
+          image, service account, network; nothing is copied from the old box) and delete the pricier
+          one — the old box is removed only once its replacement is confirmed running.</span>
+        </label>
+      </div>
+
+      <div class="actions">
+        <button type="button" class="btn" id="cancel">Cancel</button>
+        <button type="button" class="btn" id="create-cheaper">Watch my boxes</button>
+        <button type="button" class="btn primary" id="create" disabled>Create alert</button>
+      </div>
+    </div>
+
+    <script src="common.js"></script>
+    <script src="autofit.js"></script>
+    <script src="provision-form.js"></script>
+    <script src="price-alert.js"></script>
+  </body>
+</html>

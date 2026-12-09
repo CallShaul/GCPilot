@@ -1,0 +1,323 @@
+/* GCPilot — machine-details window. Ports MachineDetailView.swift into a small decorated
+   window: opaque dark card, monospaced; palette and shared controls in base.css. */
+html,
+body {
+  background: var(--body-bg);
+  font-size: 13px;
+}
+body {
+  min-height: 100vh;
+  padding: 12px 14px 14px;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+.win {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* ---------- header ---------- */
+.name {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--fg);
+  word-break: break-all;
+  -webkit-user-select: text;
+  user-select: text;
+}
+.badge {
+  flex: 0 0 auto;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  padding: 1px 5px;
+  border-radius: 4px;
+}
+.badge.spot {
+  color: var(--green);
+  background: rgba(61, 207, 143, 0.22);
+}
+.badge.ondemand {
+  color: var(--amber);
+  background: rgba(245, 184, 61, 0.22);
+}
+.meta {
+  font-size: 11px;
+  color: var(--mut);
+}
+.ip {
+  font-size: 11px;
+  color: var(--mut);
+  -webkit-user-select: text;
+  user-select: text;
+}
+.name-row,
+.ip-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.name-row .name,
+.ip-row .ip {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+.copy-btn {
+  flex: 0 0 auto;
+  border: none;
+  background: transparent;
+  color: var(--mut);
+  cursor: pointer;
+  font-size: 11px;
+  line-height: 1;
+  padding: 2px 4px;
+  border-radius: 4px;
+}
+.copy-btn:hover {
+  color: var(--fg);
+  background: rgba(255, 255, 255, 0.08);
+}
+
+/* ---------- per-GPU table ---------- */
+.reading {
+  font-size: 11px;
+  color: var(--mut);
+}
+.table {
+  display: grid;
+  grid-template-columns: repeat(5, auto);
+  justify-content: start;
+  column-gap: 14px;
+  row-gap: 3px;
+  font-size: 12px;
+}
+.table .th {
+  font-size: 9px;
+  font-weight: 500;
+  color: var(--mut);
+  text-align: right;
+}
+.table .td {
+  text-align: right;
+  color: var(--fg);
+}
+.table .td.gpu {
+  color: var(--mut);
+}
+.table .td.muted {
+  color: var(--dim);
+}
+
+/* ---------- note ---------- */
+.note-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.term {
+  font-size: 11px;
+  color: var(--dim);
+  flex: 0 0 auto;
+}
+.note-input {
+  flex: 1 1 auto;
+  width: 100%;
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--fg);
+  background: var(--field-bg);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  padding: 5px 9px;
+}
+.note-input::placeholder {
+  color: var(--dim);
+}
+.note-input:focus {
+  outline: none;
+  border-color: var(--amber);
+}
+
+/* ---------- controls: metric seg + range select ---------- */
+.controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+/* the compact sizes of the shared controls (base.css) */
+.seg button {
+  font-size: 10.5px;
+  padding: 5px 8px;
+  min-width: 0;
+}
+.select-wrap {
+  width: auto;
+}
+.select-wrap::after {
+  right: 9px;
+  font-size: 9px;
+}
+select.select {
+  width: auto;
+  font-size: 11px;
+  padding: 5px 24px 5px 9px;
+}
+
+/* ---------- chart ---------- */
+.chart-wrap {
+  position: relative;
+  height: 90px;
+  background: var(--field-bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+}
+#chart {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.chart-empty {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  color: var(--mut);
+  pointer-events: none;
+}
+
+/* ---------- actions ---------- */
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-top: 2px;
+}
+.btn {
+  font-size: 11px;
+  padding: 6px 11px;
+}
+.btn.danger {
+  color: var(--red);
+  border-color: rgba(232, 115, 92, 0.4);
+}
+.btn.danger:hover {
+  background: rgba(232, 115, 92, 0.12);
+  border-color: var(--red);
+}
+
+/* ---------- collapsible sections (ports MachineDetailView.section) ---------- */
+.sec {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.sec-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-family: var(--mono);
+  font-size: 9px;
+  font-weight: 700;
+  color: var(--mut);
+  background: transparent;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  text-align: left;
+}
+/* the hairline that runs on from the title, like the Swift section header */
+.sec-head::after {
+  content: "";
+  flex: 1 1 auto;
+  height: 1px;
+  background: var(--div);
+}
+.sec-head:hover {
+  color: var(--fg);
+}
+.sec-head .chev {
+  font-size: 8px;
+  width: 8px;
+}
+.sec-head.collapsed .chev {
+  transform: rotate(-90deg);
+}
+.sec-body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+/* ---------- CPU / RAM / disk gauges ---------- */
+.gauge {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+}
+.gauge .g-label {
+  width: 28px;
+  font-size: 10px;
+  font-weight: 500;
+  color: var(--mut);
+}
+.gauge .bar {
+  width: 64px;
+  height: 6px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.14);
+  overflow: hidden;
+  flex: 0 0 auto;
+}
+.gauge .bar > i {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: currentColor;   /* tint comes from the u-green/u-amber/u-red class on the fill */
+}
+.gauge .g-sub {
+  font-size: 9px;
+  color: var(--mut);
+}
+
+/* ---------- close-machine confirmation (<dialog>) ---------- */
+#confirm {
+  margin: auto;
+  max-width: 280px;
+  padding: 16px;
+  color: var(--fg);
+  background: #10151b;
+  border: 1px solid var(--border-hi);
+  border-radius: 10px;
+  box-shadow: 0 10px 34px rgba(0, 0, 0, 0.55);
+}
+#confirm::backdrop {
+  background: rgba(0, 0, 0, 0.6);
+}
+#confirm .c-title {
+  font-size: 13px;
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+#confirm .c-msg {
+  font-size: 11px;
+  color: var(--mut);
+  line-height: 1.5;
+  margin-bottom: 14px;
+}
+#confirm .c-actions {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+}
+#confirm .c-del {
+  background: var(--red);
+  border-color: var(--red);
+  color: var(--body-bg);
+  font-weight: 600;
+}

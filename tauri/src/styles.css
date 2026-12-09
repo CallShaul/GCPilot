@@ -1,0 +1,484 @@
+/* GCPilot widget — layout ported from MeterView.swift (palette: base.css).
+   Dark card on a transparent window; monospaced everywhere except the rounded title. */
+html,
+body {
+  background: transparent;
+  overflow: hidden;
+}
+
+/* The card is the FRAME: position:fixed pins it to the window edges (minus 6px shadow room), so it
+   is ALWAYS exactly the window size — the rounded, colored border wraps at EVERY width×height and
+   can never be pushed past the bottom edge by content + border box math. Content overflowing it is
+   clipped; a window taller than the content shows the dark card fill below (never a gap). */
+.card {
+  position: fixed;
+  inset: 6px;
+  overflow: hidden;
+  /* Rounded, colored border at ALL sizes: the amber→green brand line at full opacity so it reads
+     as a clear box on any desktop. Two-layer background trick (card fill in padding-box + gradient
+     in border-box) gives a gradient border that respects border-radius. */
+  border: 1.5px solid transparent;
+  border-radius: 14px;
+  background:
+    linear-gradient(var(--card-bg), var(--card-bg)) padding-box,
+    linear-gradient(135deg, var(--amber), var(--green)) border-box;
+  /* Inside the 6px gutter: the window edge would clip a bigger shadow square. */
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+  /* No backdrop-filter: on a transparent macOS window it renders as an opaque gray fill. */
+}
+.card.warn {
+  background:
+    linear-gradient(var(--card-bg), var(--card-bg)) padding-box,
+    linear-gradient(var(--red), var(--red)) border-box;
+}
+
+/* The content: fluid width (fills the card → names reflow when wide); fit() sets a fixed width +
+   scale below the baseline so the compact default has smaller text. */
+#inner {
+  padding: 16px;
+  transform-origin: top left;
+}
+
+/* resize grips — 16px corner hit zones (SE shows a hint glyph); drag to resize the widget */
+.grip {
+  position: fixed;
+  width: 16px;
+  height: 16px;
+  z-index: 90;
+}
+.grip-nw { top: 0; left: 0; cursor: nwse-resize; }
+.grip-ne { top: 0; right: 0; cursor: nesw-resize; }
+.grip-sw { bottom: 0; left: 0; cursor: nesw-resize; }
+.grip-se { bottom: 0; right: 0; cursor: nwse-resize; }
+.grip-hint {
+  position: absolute;
+  right: 2px;
+  bottom: 0;
+  font-size: 10px;
+  color: var(--dim);
+  pointer-events: none;
+}
+
+/* header */
+.header {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.pill {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--green);
+  flex: 0 0 auto;
+}
+.pill-text {
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;   /* never wraps: beside a long status the title shrinks instead (fitTitle) */
+}
+.title {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 4px;
+}
+.title-name {
+  font-family: var(--rounded);
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: 1px;
+  white-space: nowrap;
+}
+/* G, C and Pilot bright and the letters between them faint: the title reads GCPilot (0.75 and 0.25
+   average the old half-alpha). A child's opacity cannot dim its parent's clipped background, so each
+   part clips its own piece of the amber-to-green gradient, cut at letters 1, 4, 5 and 10 of 15. */
+.title-name > span {
+  background: linear-gradient(90deg, var(--from), var(--to));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  opacity: 0.75;
+}
+.title-name > .faint { opacity: 0.25; }
+.title-name > :nth-child(1) { --from: #f5b83d; --to: #e9ba42; }
+.title-name > :nth-child(2) { --from: #e9ba42; --to: #c4be53; }
+.title-name > :nth-child(3) { --from: #c4be53; --to: #b8c058; }
+.title-name > :nth-child(4) { --from: #b8c058; --to: #7ac774; }
+.title-name > :nth-child(5) { --from: #7ac774; --to: #3dcf8f; }
+.clock {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--dim);
+}
+
+/* provision banner */
+.provision {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-top: 2px;
+}
+#provision-text {
+  font-size: 10px;
+  color: var(--amber);
+  flex: 1 1 auto;   /* wraps to a second line instead of clipping the message with an ellipsis */
+}
+.x {
+  background: none;
+  border: none;
+  color: var(--dim);
+  font-size: 10px;
+  cursor: pointer;
+}
+
+/* rate line */
+.rateline {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  padding-top: 6px;
+}
+.rate {
+  font-size: 18px;
+  font-weight: 500;
+  color: var(--amber);
+}
+.per {
+  font-size: 14px;
+  color: var(--mut);
+}
+.low {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--red);
+}
+/* A pill that carries a one-click fix reads as clickable. */
+#pill.clickable {
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.idledisks {
+  font-size: 11px;
+  color: var(--amber);
+  padding: 2px 0;
+  cursor: default;
+}
+.gpucount {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--fg);
+}
+
+/* error branch */
+.err-amount {
+  font-size: 38px;
+  font-weight: 500;
+  color: var(--amber);
+  padding-top: 6px;
+}
+.err-text {
+  font-size: 11px;
+  color: var(--red);
+  padding-top: 2px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.signin {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--green);
+  background: none;
+  border: none;
+  cursor: pointer;
+  padding-top: 4px;
+  text-align: left;
+}
+.status-line {
+  font-size: 10px;
+  color: var(--mut);
+  padding-top: 2px;
+}
+
+/* rows */
+.rows {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-top: 10px;
+}
+.rows.scroll {
+  max-height: 600px;
+  overflow-y: auto;
+}
+.row {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+}
+.row .name {
+  flex: 0 1 auto;        /* shrink (with ellipsis) instead of pushing the uptime/util/rate onto a new line */
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--fg);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  direction: rtl;        /* clip long names from the START — leading "…", keep the meaningful tail */
+  text-align: left;
+}
+.row.low .name {
+  color: var(--red);
+}
+.row.closing .name {
+  color: var(--pend);
+}
+/* Pending-create (adding) and closing rows get a purple tint so they read distinctly from
+   live boxes; a failed pending request tints red instead. */
+.row.pending,
+.row.closing {
+  background: rgba(140, 158, 250, 0.12);
+  border-radius: 5px;
+  padding: 1px 4px;
+}
+.row.pending.failed {
+  background: rgba(232, 115, 92, 0.14);
+}
+/* price-alert rows — gold tint, green once triggered */
+.row.alertrow {
+  background: rgba(245, 209, 64, 0.12);
+  border-radius: 5px;
+  padding: 1px 4px;
+}
+.row.alertrow.hit {
+  background: rgba(61, 207, 143, 0.14);
+}
+.closing-txt {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--pend);
+}
+
+.row.pending .name {
+  color: var(--pend);
+}
+.row.pending.failed .name {
+  color: var(--red);
+}
+/* Right-side fields never shrink or wrap — only .name (flex:0 1 auto) gives way, with an ellipsis.
+   Without flex:none + nowrap here, a tight row squeezes these and their text (↑3.4h / $40.00/hr)
+   wraps onto a second line even though the row itself is nowrap. */
+.row .up {
+  flex: none;
+  white-space: nowrap;
+  font-size: 12px;
+  color: var(--dim);
+}
+.row .ucell {
+  flex: none;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-end;
+  line-height: 1.05;
+  width: 36px;
+}
+.row .ucell.ncell {
+  width: 44px;
+}
+.row .ucell .ulabel {
+  font-size: 8px;
+  font-weight: 500;
+  color: var(--dim);
+}
+.row .ucell .uval {
+  font-size: 13px;
+  white-space: nowrap;
+}
+.row .rrate {
+  flex: none;
+  white-space: nowrap;
+  font-size: 14px;
+  color: var(--mut);
+  min-width: 56px;
+  text-align: right;
+}
+.row .kind {
+  font-size: 11px;
+}
+.row .pstatus {
+  font-size: 11px;
+  color: var(--dim);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 120px;
+}
+/* a pending row's ✕ asks first, in place: "Cancel request?  Cancel request  Keep waiting" */
+.row .pconfirm {
+  font-size: 11px;
+  color: var(--dim);
+  background: none;
+  border: none;
+  cursor: pointer;
+  padding: 0 2px;
+}
+.row .pconfirm.yes {
+  color: var(--red);
+}
+.row .pconfirm.no {
+  color: var(--green);   /* the safe answer, as readable as the red one */
+}
+.expand {
+  font-size: 12px;
+  color: var(--dim);
+  background: none;
+  border: none;
+  cursor: pointer;
+  text-align: left;
+  padding-top: 2px;
+}
+
+/* divider + grid */
+.divider {
+  height: 1px;
+  background: var(--div);
+  margin: 8px 0;
+}
+.grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  column-gap: 12px;
+  row-gap: 6px;
+  cursor: pointer;
+}
+.cell {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+.cell .clabel {
+  font-size: 11px;
+  color: var(--dim);
+}
+.cell .cval {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--fg);
+  margin-left: auto;
+}
+.cell.year .cval.warn {
+  color: var(--red);
+}
+
+/* leaderboard */
+.leader-toggle {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 9px;
+  font-weight: 500;
+  color: var(--dim);
+  background: none;
+  border: none;
+  cursor: pointer;
+  width: 100%;
+  text-align: left;
+}
+.leader-toggle .caret {
+  font-size: 9px;
+}
+.board {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-top: 2px;
+}
+.board .brow {
+  display: flex;
+  gap: 6px;
+  font-size: 11px;
+}
+.board .brow .bname {
+  color: var(--fg);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.board .brow .bval {
+  margin-left: auto;
+}
+.board-empty {
+  font-size: 10px;
+  color: var(--dim);
+  padding-top: 3px;
+}
+
+/* tooltip */
+.tip-copy {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  font-family: inherit;
+  font-size: 11px;
+  line-height: 1;
+  padding: 2px 4px;
+  color: var(--mut);
+  background: transparent;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.tip-copy:hover {
+  color: var(--fg);
+  background: rgba(255, 255, 255, 0.08);
+}
+.tooltip {
+  position: fixed;
+  width: 320px;
+  padding: 12px;
+  font-size: 11px;
+  line-height: 1.4;
+  background: #10151b;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--fg);
+  z-index: 100;
+  white-space: pre-wrap;
+  padding-right: 26px;   /* room for the copy button */
+  /* Interactive so its text can be selected/copied (e.g. a gcloud create error). The pointer
+     entering the tip cancels its hide (JS onmouseenter); leaving it (onmouseleave) or leaving
+     the source row schedules the hide, so it still closes on mouse-move — it doesn't stick. */
+  pointer-events: auto;
+  user-select: text;
+  -webkit-user-select: text;
+  cursor: text;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5);
+}
+
+/* Selectable readable content (drag-to-move skips any element whose user-select is text). */
+.err-text,
+.err-amount,
+.row .name,
+.row .ucell .uval,
+.row .rrate,
+.row .up,
+.board,
+.provision,
+.pill-text {
+  user-select: text;
+  -webkit-user-select: text;
+  cursor: text;
+}
+

@@ -1,0 +1,4 @@
+# GCPilot's Update installs only an origin/main whose newest commit is signed by a key listed here
+# (swift/update.sh, tauri/update.sh). The copy already installed is the one checked: a push cannot
+# add its own key. Format: <principal> <key type> <public key>, one per line (git gpg.ssh.allowedSignersFile).
+shaul ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIJQJ3rmqyEtO7pWJnV8GbGT82Bjp0895kaRNC2u/Czt

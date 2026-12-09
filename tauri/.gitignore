@@ -1,0 +1,4 @@
+# Rust / Tauri
+**/*.rs.bk
+# generated bundles
+/src-tauri/gen/
