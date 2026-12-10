@@ -67,8 +67,9 @@ and build again: on Windows, the in-app Update opens the download page. For the 
 
 Details in each folder's README ([`swift/`](../swift/README.md), [`tauri/`](../tauri/README.md)).
 Tests: `test_update_signature.sh` (signed updates only), `test_markdown_dollars.sh` (no `$` pair
-that GitHub would show as a formula) and `test_readme_pictures.sh` (the README shows every
-screenshot) each print ALL PASS.
+that GitHub would show as a formula), `test_readme_pictures.sh` (the README shows every
+screenshot) and `test_windows_scripts.sh` (Windows scripts are ASCII only, as Windows PowerShell
+5.1 needs) each print ALL PASS.
 
 ## Connect your GCP organization
 
