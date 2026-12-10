@@ -1,7 +1,7 @@
 # GCPilot
 
-**Stop paying for idle GPUs.** GCPilot is a desktop widget that shows what every GPU box on GCP and
-Nebius costs right now, and can close the idle ones for you.
+**Stop paying for idle GPUs.** GCPilot is a desktop widget that shows what every GPU (or CPU) box on
+GCP and Nebius costs right now, and can close the idle ones for you.
 
 [![Latest release](https://img.shields.io/github/v/release/CallShaul/GCPilot)](https://github.com/CallShaul/GCPilot/releases/latest)
 [![Platforms: macOS 13+ and Windows 11](https://img.shields.io/badge/platforms-macOS%2013%2B%20%7C%20Windows%2011-blue)](#install)
