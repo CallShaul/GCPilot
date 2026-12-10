@@ -185,11 +185,48 @@ fn watch_match(state: State<AppState>, name: String, ip: String) -> Vec<String> 
     settings::watch_matches(&s.watch_list(), &name, &ip)
 }
 
+/// Where a window of `size` at `pos` goes to be fully visible: inside the work area it overlaps most,
+/// moved as little as it takes; on none (its display unplugged or moved while it was hidden), top-right
+/// of `fallback`, `margin` in. Physical pixels; an area is (x, y, width, height). A window bigger than
+/// its area keeps its top-left corner in it.
+fn on_screen(pos: (f64, f64), size: (f64, f64), areas: &[(f64, f64, f64, f64)], fallback: (f64, f64, f64, f64), margin: f64) -> (f64, f64) {
+    let overlap = |a: &(f64, f64, f64, f64)| {
+        let w = (pos.0 + size.0).min(a.0 + a.2) - pos.0.max(a.0);
+        let h = (pos.1 + size.1).min(a.1 + a.3) - pos.1.max(a.1);
+        w.max(0.0) * h.max(0.0)
+    };
+    match areas.iter().filter(|a| overlap(a) > 0.0).max_by(|a, b| overlap(a).total_cmp(&overlap(b))) {
+        Some(a) => (pos.0.min(a.0 + a.2 - size.0).max(a.0), pos.1.min(a.1 + a.3 - size.1).max(a.1)),
+        None => ((fallback.0 + fallback.2 - size.0 - margin).max(fallback.0), fallback.1 + margin),
+    }
+}
+
+/// Put `w` at `at` (its top-left corner, physical) as a `size` window, moved fully onto a screen
+/// (on_screen). Every resize ends here: macOS grows a window from its bottom-left corner, so a widget
+/// re-fit taller at each refresh crept up past the top of the screen.
+fn place(w: &tauri::WebviewWindow, at: tauri::PhysicalPosition<i32>, size: tauri::LogicalSize<f64>) {
+    let sf = w.scale_factor().unwrap_or(1.0);
+    let area = |m: &tauri::Monitor| {
+        let a = m.work_area();
+        (a.position.x as f64, a.position.y as f64, a.size.width as f64, a.size.height as f64)
+    };
+    let areas: Vec<_> = w.available_monitors().unwrap_or_default().iter().map(area).collect();
+    let (mut x, mut y) = (at.x as f64, at.y as f64);
+    if let Some(f) = w.primary_monitor().ok().flatten().map(|m| area(&m)).or_else(|| areas.first().copied()) {
+        (x, y) = on_screen((x, y), (size.width * sf, size.height * sf), &areas, f, 20.0 * sf);
+    }
+    let _ = w.set_position(tauri::PhysicalPosition::new(x.round() as i32, y.round() as i32));
+}
+
 /// Frontend measures its content and asks the window to fit it.
 #[tauri::command]
 fn resize(app: AppHandle, width: f64, height: f64) {
     if let Some(w) = app.get_webview_window("widget") {
-        let _ = w.set_size(tauri::LogicalSize::new(width.max(160.0), height.max(90.0)));
+        let (at, size) = (w.outer_position(), tauri::LogicalSize::new(width.max(160.0), height.max(90.0)));
+        let _ = w.set_size(size);
+        if let Ok(at) = at {
+            place(&w, at, size);
+        }
     }
 }
 
@@ -208,7 +245,11 @@ fn fit_window(window: tauri::WebviewWindow, width: f64, height: f64) -> (f64, f6
         w = w.min(wa.size.width as f64 / sf - 40.0);
         h = h.min(wa.size.height as f64 / sf - 60.0);
     }
-    let _ = window.set_size(tauri::LogicalSize::new(w, h));
+    let (at, size) = (window.outer_position(), tauri::LogicalSize::new(w, h));
+    let _ = window.set_size(size);
+    if let Ok(at) = at {
+        place(&window, at, size);
+    }
     (w, h)
 }
 
@@ -347,6 +388,10 @@ fn apply_tray_mode(app: &AppHandle, on: bool) {
         s.save();
     }
     if let Some(w) = app.get_webview_window("widget") {
+        // A hidden window keeps its place when its display is unplugged or moved: back onto a screen first.
+        if let (false, Ok(at), Ok(sz), Ok(sf)) = (on, w.outer_position(), w.outer_size(), w.scale_factor()) {
+            place(&w, at, sz.to_logical(sf));
+        }
         let _ = if on { w.hide() } else { w.show() };
     }
     // What a double-click's first press may have opened goes with the widget (swift: the popover).
@@ -3033,10 +3078,12 @@ pub fn run() {
                     let sf = w.scale_factor().unwrap_or(1.0);
                     let _ = w.set_size(tauri::LogicalSize::new(widget_w, h.height as f64 / sf));
                 }
-                if let Ok(Some(mon)) = w.current_monitor() {
-                    let scale = mon.scale_factor();
-                    let mw = mon.size().width as f64 / scale;
-                    let _ = w.set_position(tauri::LogicalPosition::new((mw - widget_w - 20.0).max(0.0), 20.0));
+                // Top-right of the work area, clear of the menu bar (y 20 sat under it) and the taskbar.
+                if let (Ok(Some(mon)), Ok(h)) = (w.current_monitor(), w.outer_size()) {
+                    let (sf, wa) = (mon.scale_factor(), mon.work_area());
+                    let size = tauri::LogicalSize::new(widget_w, h.height as f64 / sf);
+                    let x = wa.position.x + wa.size.width as i32 - ((widget_w + 20.0) * sf) as i32;
+                    place(&w, tauri::PhysicalPosition::new(x, wa.position.y + (20.0 * sf) as i32), size);
                 }
                 // Created hidden (tauri.conf.json), so a launch in tray mode never flashes it.
                 if !tray_mode {
@@ -3273,5 +3320,24 @@ mod tests {
         for m in LOCAL_METRICS {
             assert!(!gcp::GPU_METRICS.contains(&m), "{m} has no Monitoring series");
         }
+    }
+
+    #[test]
+    fn a_window_off_its_screen_comes_back_onto_it() {
+        // A 1920x1080 pt screen at scale 2 with a 30 pt menu bar and an 86 pt Dock, in physical pixels.
+        let area = (0.0, 60.0, 3840.0, 1928.0);
+        let widget = (1060.0, 392.0); // 530x196 pt
+        // Seen on 2026-12-10: the widget had crept 110 pt above the top of the screen. Only y moves.
+        assert_eq!(on_screen((2456.0, -220.0), widget, &[area], area, 40.0), (2456.0, 60.0));
+        // Fully on the screen: unchanged. Past the right or bottom edge: moved in by what sticks out.
+        assert_eq!(on_screen((100.0, 500.0), widget, &[area], area, 40.0), (100.0, 500.0));
+        assert_eq!(on_screen((3500.0, 1800.0), widget, &[area], area, 40.0), (2780.0, 1596.0));
+        // On no screen (its display unplugged): top-right of the fallback, the margin in.
+        assert_eq!(on_screen((5000.0, 200.0), widget, &[area], area, 40.0), (2740.0, 100.0));
+        // Taller than the work area: its top stays on it.
+        assert_eq!(on_screen((100.0, 500.0), (1060.0, 2400.0), &[area], area, 40.0), (100.0, 60.0));
+        // Across two screens: onto the one it overlaps most.
+        let right = (3840.0, 0.0, 2560.0, 1440.0);
+        assert_eq!(on_screen((3500.0, 100.0), widget, &[area, right], area, 40.0), (3840.0, 100.0));
     }
 }

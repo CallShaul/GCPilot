@@ -694,6 +694,19 @@ precondition(MeterLayout.fitted(content: CGSize(width: 440, height: 47),
 precondition(MeterLayout.fitted(content: CGSize(width: 480, height: 4000),
                                 screen: CGSize(width: 1920, height: 967)).height == 907)
 
+// A widget off its screen comes back onto it, moved as little as it takes (AppKit y is the bottom
+// edge): the 1920x1080 pt screen's visible frame is (0, 86, 1920, 964) under a menu bar and a Dock.
+do {
+    let vf = CGRect(x: 0, y: 86, width: 1920, height: 964), right = CGRect(x: 1920, y: 0, width: 1280, height: 800)
+    // 110 pt above the top (as the Tauri widget was on 2026-12-10): only y moves, to the top edge.
+    precondition(MeterLayout.onScreen(CGRect(x: 1228, y: 994, width: 530, height: 196), areas: [vf]) == CGPoint(x: 1228, y: 854))
+    precondition(MeterLayout.onScreen(CGRect(x: 100, y: 300, width: 530, height: 196), areas: [vf]) == CGPoint(x: 100, y: 300))
+    precondition(MeterLayout.onScreen(CGRect(x: 1700, y: 20, width: 530, height: 196), areas: [vf]) == CGPoint(x: 1390, y: 86))
+    precondition(MeterLayout.onScreen(CGRect(x: 4000, y: 300, width: 530, height: 196), areas: [vf]) == nil)   // top-right
+    precondition(MeterLayout.onScreen(CGRect(x: 100, y: 0, width: 530, height: 1200), areas: [vf]) == CGPoint(x: 100, y: -150))
+    precondition(MeterLayout.onScreen(CGRect(x: 1750, y: 300, width: 530, height: 196), areas: [vf, right]) == CGPoint(x: 1920, y: 300))
+}
+
 // Banner expiry: in-progress messages wait for their outcome, one-off results go away, and the
 // sign-in hint outlasts the browser round-trip.
 precondition(MeterModel.provisionTTL("closing alice-h200-8g…") == nil)

@@ -366,9 +366,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         refreshMenuStates()
     }
 
-    /// A hidden panel keeps its frame after its display is unplugged (AppKit moves only visible
-    /// windows), so put it back top-right before showing it or placing a window beside it.
-    private func rescueOffscreenPanel() { if panel.screen == nil { positionTopRight() } }
+    /// A hidden panel keeps its frame when its display is unplugged or moved (AppKit moves only visible
+    /// windows), so before showing it or placing a window beside it, move it fully onto the screen it
+    /// overlaps most, or top-right when it is on none. A panel partly on a screen counts too.
+    private func rescueOffscreenPanel() {
+        guard let p = MeterLayout.onScreen(panel.frame, areas: NSScreen.screens.map(\.visibleFrame)) else {
+            positionTopRight(); return
+        }
+        if p != panel.frame.origin { panel.setFrameOrigin(p) }
+    }
 
     /// Opening GCPilot.app again leaves tray mode: the way back when the menu bar hides its icon
     /// (notch overflow, or the app switched off under System Settings → Menu Bar).

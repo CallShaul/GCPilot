@@ -64,7 +64,7 @@ Refresh now · Settings · Exit.
 
 ### Menu-bar icon
 - Always there; **Hide Widget** leaves it as the whole UI, and **Show Widget** brings the widget
-  back where it was. Both that choice and Keep on top are remembered. Polling, alerts, toasts and
+  back where it was, moved inside the screen when any part of it would be off it. Both that choice and Keep on top are remembered. Polling, alerts, toasts and
   auto-close run the same either way. If the menu bar hides the icon (notch overflow, or GCPilot
   switched off in System Settings › Menu Bar), open GCPilot.app again to bring the widget back.
 - **Icon**: a white chip on an oval coloured by your boxes' average utilization,

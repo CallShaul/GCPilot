@@ -30,6 +30,15 @@ enum MeterLayout {
         CGSize(width: min(content.width, screen.width - 40),
                height: min(max(content.height, 200), screen.height - 60))
     }
+
+    /// Where a window at `f` goes to be fully visible: onto the screen area it overlaps most, moved as
+    /// little as it takes (one bigger than the area keeps its top-left corner on it); nil when it is on
+    /// none, its display unplugged or moved. AppKit coordinates (y is the bottom edge). Tauri's on_screen.
+    static func onScreen(_ f: CGRect, areas: [CGRect]) -> CGPoint? {
+        let overlap = { (a: CGRect) -> CGFloat in let i = a.intersection(f); return i.isNull ? 0 : i.width * i.height }
+        guard let a = areas.max(by: { overlap($0) < overlap($1) }), overlap(a) > 0 else { return nil }
+        return CGPoint(x: max(a.minX, min(f.minX, a.maxX - f.width)), y: min(a.maxY - f.height, max(f.minY, a.minY)))
+    }
 }
 
 /// pth percentile of a series (0–100). Used for the advisor's usage "floor".
