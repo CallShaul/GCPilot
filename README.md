@@ -205,8 +205,8 @@ More on each setting: [Setup](docs/setup.md).
 
 ## Screenshots
 
-The Mac app with a sample fleet (made-up boxes and availability; prices other than the boxes' own are
-live catalog quotes). The Tauri app looks the same.
+The Mac app with a sample fleet (made-up boxes, prices and availability). The Tauri app looks the
+same.
 
 <table>
 <tr>
@@ -214,20 +214,23 @@ live catalog quotes). The Tauri app looks the same.
 <td valign="top"><b>Settings</b><br><img src="docs/screenshots/settings-d0024da2.png" width="420"></td>
 </tr>
 <tr>
-<td valign="top"><b>Add machine</b><br><img src="docs/screenshots/add-machine.png" width="380"></td>
-<td valign="top"><b>Create price alert</b><br><img src="docs/screenshots/price-alert.png" width="380"></td>
+<td valign="top"><b>Add machine</b><br><img src="docs/screenshots/add-machine-c508b3eb.png" width="380"></td>
+<td valign="top"><b>Create price alert</b><br><img src="docs/screenshots/price-alert-aeb4d066.png" width="380"></td>
 </tr>
 </table>
 
 **Notifications:**
 
-- **Box ready**<br><img src="docs/screenshots/toast-ready-36d5b6eb.png" width="445">
-- **Cheaper box found** (**Request** swaps)<br><img src="docs/screenshots/toast-cheaper-88ef3419.png" width="893">
-- **Price alert** hit<br><img src="docs/screenshots/toast-price-a40c7160.png" width="613">
-- **Swap started / done**<br><img src="docs/screenshots/toast-swap-ca3d6f25.png" width="1120"><br><img src="docs/screenshots/toast-swapped-4d5999da.png" width="773">
-- **Box gone** (closed, auto-closed, preempted or at its run cap)<br><img src="docs/screenshots/toast-gone-56f03078.png" width="612">
-- **Low utilization**<br><img src="docs/screenshots/toast-alert-1aee3533.png" width="767">
-- **Auto-closing** an idle box<br><img src="docs/screenshots/toast-autoclose-d39ec5a1.png" width="655">
+- **Box ready**<br><img src="docs/screenshots/toast-ready-fbc5812f.png" width="445">
+- **Cheaper box found** (**Request** swaps)<br><img src="docs/screenshots/toast-cheaper-8511b179.png" width="893">
+- **Price alert** hit<br><img src="docs/screenshots/toast-price-7bde0e30.png" width="622">
+- **Swap started / done**<br><img src="docs/screenshots/toast-swap-19246408.png" width="678"><br><img src="docs/screenshots/toast-swapped-bace90a3.png" width="774">
+- **Box gone** (closed, auto-closed, preempted or at its run cap)<br><img src="docs/screenshots/toast-gone-7cd0e45e.png" width="611">
+- **Low utilization**<br><img src="docs/screenshots/toast-alert-6651832b.png" width="767">
+- **Auto-closing** an idle box: a 2:00 countdown with **Cancel** first, then the delete<br><img src="docs/screenshots/toast-countdown-ebef5fbf.png" width="735"><br><img src="docs/screenshots/toast-autoclose-a58f6f71.png" width="655">
+- **Sign-in ran out** (gcloud or the Nebius CLI): the widget reads OFFLINE, and one click on
+  **Sign in to … →** runs the sign-in. With both clouds set, the other cloud's boxes stay, the pill
+  reads 1 PROJECT FAILED, and a click on the pill runs it.<br><img src="docs/screenshots/signin-gcp-fa88985e.png" width="440"><br><img src="docs/screenshots/signin-nebius-2e75b883.png" width="440">
 
 ## Docs
 
