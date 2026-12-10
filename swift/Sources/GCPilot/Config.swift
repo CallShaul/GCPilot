@@ -66,7 +66,7 @@ enum Config {
     /// App version — shown next to the GCPilot title and baked into the .app bundle. This is the
     /// update check's source of truth (origin/main's copy is what both apps compare against), so
     /// bump it in LOCKSTEP with tauri Cargo.toml each release.
-    static let version = "1.0.14"
+    static let version = "1.0.16"
 
     /// The upstream GitHub repo's raw files, for the in-app "Check for updates" (reads `version` from
     /// Config.swift) when the install clone can't answer. Tauri's config::REPO_SLUG.
