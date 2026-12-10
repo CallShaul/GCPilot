@@ -320,6 +320,16 @@ final class MeterModel: ObservableObject {
     /// Set by AppDelegate to surface a low-utilization alert (on-screen banner + sound).
     var onAlert: ((String) -> Void)?
 
+    /// Set by AppDelegate: an idle box's auto-close countdown ran out and it is deleted now — the red
+    /// banner and sound an auto-close always had.
+    var onAutoClose: ((String) -> Void)?
+
+    /// Set by AppDelegate: the running auto-close countdowns changed (one started, was cancelled, ran
+    /// out or stopped). Each gets a banner with its live m:ss and Cancel; [] hides them.
+    var onCountdowns: (([CloseCountdown]) -> Void)?
+    /// An auto-close countdown as its banner shows it: `text` takes the seconds left to the delete.
+    struct CloseCountdown { let id: String; let until: Date; let text: (TimeInterval) -> String }
+
     /// Set by AppDelegate: a price event (a hit, an auto-create, a swap) — a green banner, no sound
     /// of its own (the caller played Glass), as Tauri's "price" toast.
     var onPrice: ((String) -> Void)?
@@ -367,6 +377,9 @@ final class MeterModel: ObservableObject {
     private var availabilityCache: [String: (v: Provisioner.Availability, at: Date)] = [:]  // gpu|count|prov|region
     private var closeBelowSince: [String: Date] = [:]   // auto-close idle tracking
     private var closeFired: Set<String> = []
+    private var countdowns: [String: CloseCountdown] = [:]   // box id -> its auto-close countdown
+    /// Seconds an auto-close banner counts down before the delete, for a Cancel. Tauri's AUTO_CLOSE_COUNTDOWN.
+    nonisolated static let autoCloseCountdown: TimeInterval = 120
     /// id -> name last poll (preemption/ready detection); nil = not baselined yet (see boxEvents).
     private var knownBoxes: [String: String]?
     /// What the box list depends on besides the identifier (projects, watch list): a change
@@ -449,7 +462,8 @@ final class MeterModel: ObservableObject {
         let c = [update(\.autoCloseEnabled, d.object(forKey: "autoCloseEnabled") as? Bool ?? false),
                  update(\.autoCloseThreshold, max(0, min(100, d.object(forKey: "autoCloseThreshold") as? Double ?? 10))),
                  update(\.autoCloseDurationMin, max(1, d.object(forKey: "autoCloseDurationMin") as? Int ?? 30))]
-        if c.contains(true) { closeBelowSince.removeAll(); closeFired.removeAll() }
+        // A new rule (auto-close off included) stops every countdown: none deletes under the old one.
+        if c.contains(true) { closeBelowSince.removeAll(); closeFired.removeAll(); stepCountdowns(idle: [], now: Date()) }
         _ = update(\.accruedSpendOn, d.object(forKey: "accruedSpendOn") as? Bool ?? false)
         _ = update(\.leaderboardOn, d.object(forKey: "leaderboardOn") as? Bool ?? false)
         _ = update(\.leaderboardN, max(1, min(10, d.object(forKey: "leaderboardN") as? Int ?? 5)))
@@ -563,25 +577,98 @@ final class MeterModel: ObservableObject {
     }
 
     /// Auto-delete a box the identifier owns (owns) that stays idle below its own threshold for its
-    /// duration. Opt-in and destructive — fires closeMachine once per idle episode. Idle is the alert's
+    /// duration. Opt-in and destructive — once per idle episode, after a banner that counts down
+    /// `autoCloseCountdown` and whose Cancel keeps the box. Idle is the alert's
     /// own rule (isLow: the selected GPU/CPU sources, network traffic as activity): GPU use alone deleted
     /// boxes busy downloading weights or captioning through an API. A poll with no reading ends the
     /// episode — a delete needs an unbroken idle stretch, not a low reading at each end of a gap.
     private func evaluateAutoClose() {
+        let now = Date()
         guard autoCloseEnabled, autoCloseThreshold > 0 else {
-            closeBelowSince.removeAll(); closeFired.removeAll(); return
+            closeBelowSince.removeAll(); closeFired.removeAll(); stepCountdowns(idle: [], now: now); return
         }
         let rows = snapshot.rows.filter { Self.owns($0.name, nameFilter) }
-        let e = Self.lowEpisodes(since: &closeBelowSince, fired: &closeFired,
-                                 readings: rows.map { r in (r.id, Self.isLow(r, stat: utilStat, sources: utilSources,
-                                                                              threshold: autoCloseThreshold,
-                                                                              countsNet: alertCountsNet) ?? false) },
-                                 dur: TimeInterval(autoCloseDurationMin * 60), now: Date())
-        for r in rows where e.fire.contains(r.id) {
-            let msg = "AUTO-CLOSING \(r.tag): idle < \(Int(autoCloseThreshold))% for \(autoCloseDurationMin) min"
-            onAlert?(msg); slackPost("🗑️ " + msg)
+        let readings: [(id: String, low: Bool?)] = rows.map { r in
+            (r.id, Self.isLow(r, stat: utilStat, sources: utilSources, threshold: autoCloseThreshold, countsNet: alertCountsNet) ?? false)
+        }
+        let e = Self.lowEpisodes(since: &closeBelowSince, fired: &closeFired, readings: readings,
+                                 dur: TimeInterval(autoCloseDurationMin * 60), now: now)
+        stepCountdowns(idle: Set(readings.filter { $0.low == true }.map(\.id)), now: now)
+        let (thr, mins) = (autoCloseThreshold, autoCloseDurationMin)
+        let started = rows.filter { e.fire.contains($0.id) && countdowns[$0.id] == nil }
+        for r in started {
+            let tag = r.tag
+            countdowns[r.id] = CloseCountdown(id: r.id, until: now + Self.autoCloseCountdown) {
+                Self.autoCloseText(tag, threshold: thr, minutes: mins, left: $0)
+            }
+        }
+        guard !started.isEmpty else { return }
+        NSSound(named: NSSound.Name(Config.alertSound))?.play()   // the banner asks for a decision now
+        publishCountdowns()
+        // The delete at 0 (a quarter second late, so the wall clock has passed it too). A poll that finds
+        // the box still idle after it closes it as well; a cancelled or stopped countdown is no longer there.
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.autoCloseCountdown + 0.25) { [weak self] in
+            self?.stepCountdowns(idle: nil, now: Date())
+        }
+    }
+
+    /// One step of the auto-close countdowns (box id -> when its delete is due). At a poll `idle` holds
+    /// the boxes still idle under the current rule; between polls it is nil (nothing new is known). A
+    /// countdown whose box is no longer idle (recovered, gone, or auto-close off) stops; one that is
+    /// due closes. Pure, so selfcheck.sh pins it. Tauri's countdown_step.
+    nonisolated static func countdownStep(_ due: [String: Date], idle: Set<String>?, now: Date) -> (close: [String], stop: [String]) {
+        var close: [String] = [], stop: [String] = []
+        for (id, at) in due {
+            if let idle, !idle.contains(id) { stop.append(id) } else if now >= at { close.append(id) }
+        }
+        return (close.sorted(), stop.sorted())
+    }
+
+    /// The countdown banner's Cancel: no delete, and the box's idle time starts again from `now`, so it
+    /// can be auto-closed only after another full idle duration. Pure, so selfcheck.sh pins it.
+    /// Tauri's restart_idle.
+    nonisolated static func restartIdle(_ id: String, since: inout [String: Date], fired: inout Set<String>, now: Date) {
+        since[id] = now
+        fired.remove(id)
+    }
+
+    /// The auto-close banner: with `left` (seconds to the delete) its countdown, without it the delete
+    /// itself, worded as before the countdown existed. Tauri's auto_close_text.
+    nonisolated static func autoCloseText(_ tag: String, threshold: Double, minutes: Int, left: TimeInterval? = nil) -> String {
+        guard let left else { return "AUTO-CLOSING \(tag): idle < \(Int(threshold))% for \(minutes) min" }
+        let s = max(0, Int(left.rounded(.up)))
+        return "AUTO-CLOSING \(tag) in \(s / 60):\(String(format: "%02d", s % 60)) — idle < \(Int(threshold))% for \(minutes) min"
+    }
+
+    /// The countdown banner's Cancel (restartIdle). Moot once the countdown ran out or stopped.
+    func cancelAutoClose(_ id: String) {
+        guard countdowns.removeValue(forKey: id) != nil else { return }
+        Self.restartIdle(id, since: &closeBelowSince, fired: &closeFired, now: Date())
+        publishCountdowns()
+    }
+
+    /// Stop the countdowns whose box is no longer idle and delete the boxes whose countdown ran out, by
+    /// the close path and with the notices an auto-close always had.
+    private func stepCountdowns(idle: Set<String>?, now: Date) {
+        let s = Self.countdownStep(countdowns.mapValues(\.until), idle: idle, now: now)
+        guard !s.close.isEmpty || !s.stop.isEmpty else { return }
+        for id in s.close + s.stop { countdowns[id] = nil }
+        publishCountdowns()
+        for id in s.close {
+            // Not listed (the app offline): nothing is deleted, and the next poll that sees the box still
+            // idle counts down again. One you closed meanwhile is left to that close.
+            guard let r = snapshot.rows.first(where: { $0.id == id && Self.owns($0.name, nameFilter) }) else {
+                closeFired.remove(id); continue
+            }
+            guard !closing.contains(r.closeKey) else { continue }
+            let msg = Self.autoCloseText(r.tag, threshold: autoCloseThreshold, minutes: autoCloseDurationMin)
+            onAutoClose?(msg); slackPost("🗑️ " + msg)
             closeMachine(r)
         }
+    }
+
+    private func publishCountdowns() {
+        onCountdowns?(countdowns.values.sorted { ($0.until, $0.id) < ($1.until, $1.id) })
     }
 
     /// One low-utilization episode per box, for the alert and auto-close alike: a low reading (true)

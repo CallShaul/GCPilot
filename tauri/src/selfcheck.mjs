@@ -79,4 +79,14 @@ assert.equal(down("gcloud: Reauthentication failed").fix, "sign_in");
 assert.equal(pill(["GCP: project a: HTTP 401: token expired"]).fix, "sign_in");
 assert.equal(widget.statusLine({ rows: [] }).text, "LIVE", "a live pill names no one cloud");
 assert.ok(down("no projects set — Settings › Connection").help.includes("GCP or Nebius"));
+// A banner too wide for one line takes the narrowest width that needs no more lines (toast.js balance), on
+// a stand-in layout: four 40 px words, 10 px spaces. At 150 px it is 3 words over 1; the even 2 + 2 is 90 px.
+const toastPage = vm.createContext({ window: inert, document: inert, screen: { availWidth: 1512 } });
+for (const f of ["common.js", "toast.js"]) vm.runInContext(readFileSync(new URL(f, import.meta.url), "utf8"), toastPage);
+const greedy = (w) => [40, 40, 40, 40].reduce((a, x) => (a.at && a.at + 10 + x <= w ? { n: a.n, at: a.at + 10 + x } : { n: a.n + 1, at: x }), { n: 0, at: 0 }).n;
+assert.equal(greedy(150), 2);
+assert.equal(toastPage.narrowest(greedy, 40, 150, 2), 90, "two lines as even as the spaces allow");
+assert.equal(toastPage.narrowest(greedy, 40, 200, greedy(200)), 190, "one line when it fits");
+// The auto-close countdown reads m:ss, as the Swift banner (MeterModel.autoCloseText).
+assert.deepEqual(["mmss(120)", "mmss(59)", "mmss(0)"].map((e) => vm.runInContext(e, toastPage)), ["2:00", "0:59", "0:00"]);
 console.log("frontend selfcheck passed");

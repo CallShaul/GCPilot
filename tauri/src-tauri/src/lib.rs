@@ -71,6 +71,8 @@ pub struct AppState {
     fired: Mutex<HashSet<String>>,                // ids already alerted this low episode
     close_below_since: Mutex<HashMap<String, Instant>>,
     close_fired: Mutex<HashSet<String>>,
+    /// Box id -> when its auto-close countdown ends and the box is deleted (countdown_step).
+    close_at: Mutex<HashMap<String, Instant>>,
     /// Active price alerts (watch a config for an obtainable region ≤ a target $/hr).
     alerts: Mutex<Vec<alerts::PriceAlert>>,
     /// A price-alert check is running (beside the poll loop: it can take minutes of advice calls).
@@ -1465,7 +1467,7 @@ fn slack_post(text: String) {
     tauri::async_runtime::spawn(async move { slack_send(&webhook, &text).await });
 }
 
-/// Emit a toast notification. kind = "preempt" | "ready" | "alert" | "price". The external toast window
+/// Emit a toast notification. kind = "preempt" | "ready" | "alert" | "price" | "autoclose". The external toast window
 /// (toast.js) listens, renders it, and positions itself over the widget's screen — like the Swift
 /// app's floating panels, rather than inline on the widget.
 fn toast(app: &AppHandle, kind: &str, text: &str) {
@@ -1839,12 +1841,16 @@ fn evaluate_alerts(app: &AppHandle, snap: &model::Snapshot, util_stat: &str, sou
         let _ = app.emit("toast", json!({ "kind": "alert", "text": msg, "id": r.id.clone() }));
     }
     for id in ended {
-        let _ = app.emit("toast-clear", json!({ "id": id }));
+        let _ = app.emit("toast-clear", json!({ "id": id, "kind": "alert" })); // never the box's countdown
     }
 }
 
+/// How long an auto-close banner counts down before the delete, for a Cancel (MeterModel.autoCloseCountdown).
+const AUTO_CLOSE_COUNTDOWN: Duration = Duration::from_secs(120);
+
 /// Idle auto-close (ports evaluateAutoClose) — DELETES the box when idle below the threshold for
-/// the duration. Opt-in (autoCloseEnabled), and only boxes the identifier owns (owns). Idle is the
+/// the duration, after a banner that counts down AUTO_CLOSE_COUNTDOWN and whose Cancel keeps the box.
+/// Opt-in (autoCloseEnabled), and only boxes the identifier owns (owns). Idle is the
 /// alert's own rule (is_low: the selected GPU/CPU sources, network traffic as activity): GPU use alone
 /// deleted boxes busy downloading weights or captioning through an API. A poll with no reading ends
 /// the episode — a delete needs an unbroken idle stretch, not a low reading at each end of a gap.
@@ -1854,23 +1860,130 @@ fn evaluate_auto_close(app: &AppHandle, snap: &model::Snapshot, util_stat: &str,
     let st = app.state::<AppState>();
     let prefix = st.settings().name_filter();
     let rows: Vec<&model::Row> = snap.rows.iter().filter(|r| owns(&r.name, &prefix)).collect();
-    let fire = {
+    let now = Instant::now();
+    let (fire, idle) = {
         let (mut since, mut fired) = (st.close_below_since.lock().unwrap(), st.close_fired.lock().unwrap());
         if !enabled || threshold <= 0.0 {
             since.clear();
             fired.clear();
-            return;
+            (Vec::new(), HashSet::new())
+        } else {
+            let readings: Vec<(String, Option<bool>)> =
+                rows.iter().map(|r| (r.id.clone(), is_low(r, util_stat, sources, threshold, counts_net).or(Some(false)))).collect();
+            let idle = readings.iter().filter(|(_, low)| *low == Some(true)).map(|(id, _)| id.clone()).collect();
+            (low_episodes(&mut since, &mut fired, &readings, Duration::from_secs((dur_min.max(1) * 60) as u64), now).0, idle)
         }
-        let readings: Vec<(String, Option<bool>)> =
-            rows.iter().map(|r| (r.id.clone(), is_low(r, util_stat, sources, threshold, counts_net).or(Some(false)))).collect();
-        low_episodes(&mut since, &mut fired, &readings, Duration::from_secs((dur_min.max(1) * 60) as u64), Instant::now()).0
     };
+    step_countdowns(app, Some(&idle), now);
+    let due = now + AUTO_CLOSE_COUNTDOWN;
+    let mut started = false;
     for r in rows.into_iter().filter(|r| fire.contains(&r.id)) {
-        let msg = format!("AUTO-CLOSING {}: idle < {}% for {} min", r.tag(), threshold as i64, dur_min);
-        toast(app, "alert", &msg);
+        if let std::collections::hash_map::Entry::Vacant(e) = st.close_at.lock().unwrap().entry(r.id.clone()) {
+            e.insert(due);
+        } else {
+            continue;
+        }
+        // toast.js counts {left} down from secs, and its Cancel calls cancel_auto_close.
+        let text = auto_close_text(&r.tag(), threshold, dur_min, Some("{left}"));
+        let _ = app.emit("toast", json!({ "kind": "autoclose", "id": r.id, "text": text, "secs": AUTO_CLOSE_COUNTDOWN.as_secs() }));
+        started = true;
+    }
+    if started {
+        play_alert_sound("Submarine"); // the banner asks for a decision now
+        let a = app.clone();
+        tauri::async_runtime::spawn(async move {
+            // The delete at 0; a cancelled or stopped countdown is no longer there. A poll that finds the
+            // box still idle after the deadline closes it as well.
+            tokio::time::sleep_until(due.into()).await;
+            step_countdowns(&a, None, Instant::now());
+        });
+    }
+}
+
+/// One step of the auto-close countdowns (box id -> when its delete is due). At a poll `idle` holds
+/// the boxes still idle under the current rule; between polls it is None (nothing new is known). A
+/// countdown whose box is no longer idle (recovered, gone, or auto-close off) stops; one that is due
+/// closes. Returns (ids to close, ids stopped), each sorted. MeterModel.countdownStep.
+fn countdown_step(due: &HashMap<String, Instant>, idle: Option<&HashSet<String>>, now: Instant) -> (Vec<String>, Vec<String>) {
+    let (mut close, mut stop) = (Vec::new(), Vec::new());
+    for (id, at) in due {
+        if idle.is_some_and(|i| !i.contains(id)) {
+            stop.push(id.clone());
+        } else if now >= *at {
+            close.push(id.clone());
+        }
+    }
+    close.sort();
+    stop.sort();
+    (close, stop)
+}
+
+/// The countdown banner's Cancel: the box's idle time starts again from `now`, so it can be
+/// auto-closed only after another full idle duration (MeterModel.restartIdle).
+fn restart_idle(id: &str, since: &mut HashMap<String, Instant>, fired: &mut HashSet<String>, now: Instant) {
+    since.insert(id.to_string(), now);
+    fired.remove(id);
+}
+
+/// The auto-close banner: with `left` (the m:ss to the delete) its countdown, without it the delete
+/// itself, worded as before the countdown existed (MeterModel.autoCloseText).
+fn auto_close_text(tag: &str, threshold: f64, minutes: i64, left: Option<&str>) -> String {
+    let thr = threshold as i64;
+    match left {
+        Some(left) => format!("AUTO-CLOSING {tag} in {left} — idle < {thr}% for {minutes} min"),
+        None => format!("AUTO-CLOSING {tag}: idle < {thr}% for {minutes} min"),
+    }
+}
+
+/// Stop the countdowns whose box is no longer idle and delete the boxes whose countdown ran out, by
+/// the close path and with the notices an auto-close always had (MeterModel.stepCountdowns). Their
+/// banners close either way.
+fn step_countdowns(app: &AppHandle, idle: Option<&HashSet<String>>, now: Instant) {
+    let st = app.state::<AppState>();
+    let (close, stop) = {
+        let mut at = st.close_at.lock().unwrap();
+        let (close, stop) = countdown_step(&at, idle, now);
+        at.retain(|id, _| !close.contains(id) && !stop.contains(id));
+        (close, stop)
+    };
+    for id in close.iter().chain(&stop) {
+        let _ = app.emit("toast-clear", json!({ "id": id, "kind": "autoclose" }));
+    }
+    if close.is_empty() {
+        return;
+    }
+    let (prefix, threshold, dur_min) = {
+        let s = st.settings();
+        (s.name_filter(), s.auto_close_threshold(), s.auto_close_duration_min())
+    };
+    let snap = st.last_snapshot.lock().unwrap().clone();
+    for id in close {
+        // Not listed (the app offline): nothing is deleted, and the next poll that sees the box still
+        // idle counts down again. One you closed meanwhile is left to that close.
+        let Some(r) = snap.rows.iter().find(|r| r.id == id && owns(&r.name, &prefix)) else {
+            st.close_fired.lock().unwrap().remove(&id);
+            continue;
+        };
+        if st.closing.lock().unwrap().contains(&close_key(&r.project, &r.zone, &r.name)) {
+            continue;
+        }
+        let msg = auto_close_text(&r.tag(), threshold, dur_min, None);
+        toast(app, "autoclose", &msg);
         play_alert_sound("Submarine");
         slack_post(format!("🗑️ {}", msg));
         close_machine(app.clone(), r.name.clone(), r.zone.clone(), r.project.clone());
+    }
+}
+
+/// The countdown banner's Cancel: no delete, and the box's idle time starts again from now
+/// (restart_idle; MeterModel.cancelAutoClose). Moot once the countdown ran out or stopped.
+#[tauri::command]
+fn cancel_auto_close(app: AppHandle, id: String) {
+    let st = app.state::<AppState>();
+    let counting = st.close_at.lock().unwrap().remove(&id).is_some();
+    if counting {
+        let (mut since, mut fired) = (st.close_below_since.lock().unwrap(), st.close_fired.lock().unwrap());
+        restart_idle(&id, &mut since, &mut fired, Instant::now());
     }
 }
 
@@ -2112,6 +2225,7 @@ fn settings_changed(app: &AppHandle, was: &Settings) {
     if moved(&["autoCloseEnabled", "autoCloseThreshold", "autoCloseDurationMin"]) {
         st.close_below_since.lock().unwrap().clear();
         st.close_fired.lock().unwrap().clear();
+        step_countdowns(app, Some(&HashSet::new()), Instant::now()); // a new rule (off included) stops every countdown
     }
     // A new filter, watch list or project makes boxes appear/disappear by design: re-baseline the
     // ready/gone tracker (its misses too, tally) so that churn fires no banners.
@@ -2967,6 +3081,7 @@ pub fn run() {
         fired: Mutex::new(HashSet::new()),
         close_below_since: Mutex::new(HashMap::new()),
         close_fired: Mutex::new(HashSet::new()),
+        close_at: Mutex::new(HashMap::new()),
         alerts: Mutex::new(alerts::load()),
         alert_check: AtomicBool::new(false),
         windows_busy: AtomicBool::new(false),
@@ -3015,6 +3130,7 @@ pub fn run() {
             cancel_alert,
             create_machine,
             close_machine,
+            cancel_auto_close,
             provision_profiles,
             set_provision_profile,
             present_toast_window,
@@ -3260,6 +3376,33 @@ mod tests {
         assert_eq!(poll(Some(false), 960), (vec![], vec!["b1".to_string()])); // recovered
         assert_eq!(poll(Some(true), 1000), (vec![], vec![])); // a new episode starts over
         assert!(low_episodes(&mut since, &mut fired, &[], dur, t0).1.is_empty() && since.is_empty()); // gone
+    }
+
+    /// Auto-close counts down before it deletes (times are offsets from one instant, never the clock):
+    /// at a poll a box no longer idle (recovered, gone, or auto-close off) stops its countdown, even when
+    /// due; between polls only the deadline counts. Cancel restarts the idle time, so the next countdown
+    /// needs another whole duration. Same cases as the Swift selfcheck.
+    #[test]
+    fn an_auto_close_counts_down_and_can_be_cancelled() {
+        let t0 = Instant::now();
+        let at = |s: u64| t0 + Duration::from_secs(s);
+        let ids = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        let set = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<HashSet<_>>();
+        let due = HashMap::from([("a".to_string(), t0 + AUTO_CLOSE_COUNTDOWN), ("b".to_string(), t0 + AUTO_CLOSE_COUNTDOWN)]);
+        assert_eq!(countdown_step(&due, Some(&set(&["a", "b"])), at(60)), (ids(&[]), ids(&[]))); // an idle box counts on
+        assert_eq!(countdown_step(&due, Some(&set(&["a"])), at(60)), (ids(&[]), ids(&["b"]))); // recovered or gone: stops
+        assert_eq!(countdown_step(&due, None, at(119)), (ids(&[]), ids(&[]))); // nothing closes early
+        assert_eq!(countdown_step(&due, None, at(120)), (ids(&["a", "b"]), ids(&[]))); // at 0 the box closes
+        assert_eq!(countdown_step(&due, Some(&set(&[])), at(120)), (ids(&[]), ids(&["a", "b"]))); // not idle: never closed
+        let (mut since, mut fired) = (HashMap::from([("a".to_string(), at(0))]), HashSet::from(["a".to_string()]));
+        restart_idle("a", &mut since, &mut fired, at(100));
+        let dur = Duration::from_secs(60);
+        let mut idle_at = |s: u64| low_episodes(&mut since, &mut fired, &[("a".to_string(), Some(true))], dur, at(s)).0;
+        assert!(idle_at(159).is_empty());
+        assert_eq!(idle_at(160), ids(&["a"])); // after Cancel, a whole idle duration again
+        assert_eq!(auto_close_text("carol-h100x8-a (8×H100)", 10.0, 30, Some("2:00")),
+                   "AUTO-CLOSING carol-h100x8-a (8×H100) in 2:00 — idle < 10% for 30 min");
+        assert_eq!(auto_close_text("x", 10.5, 30, None), "AUTO-CLOSING x: idle < 10% for 30 min");
     }
 
     /// Auto-close judges idle by the alert's rule: a box at 0% GPU that is downloading is busy.

@@ -11,6 +11,8 @@ body {
   /* the window is sized from this box, so it must measure the pills, not the current viewport */
   width: max-content;
   max-width: calc(var(--toast-max, 560px) + 16px);   /* .toast's max + this padding */
+  /* each pill as wide as its own text (toast.js balances it), centered, as the Swift panels */
+  align-items: center;
   gap: 6px;
   padding: 8px;
 }
@@ -61,11 +63,14 @@ body {
 .toast-copy:hover {
   opacity: 1;
 }
-.toast-preempt {
+/* box gone, and low utilization in the same orange */
+.toast-preempt,
+.toast-alert {
   background: #d9822b;
   color: #fff;
 }
-.toast-alert {
+/* auto-close deletes a box: red, its countdown and the delete itself */
+.toast-autoclose {
   background: #bd2e26;
   color: #fff;
 }

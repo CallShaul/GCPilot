@@ -1,11 +1,12 @@
 import AppKit
 import SwiftUI
 
-/// On-screen banner: red util-alert (with Close), or a colored event notification
-/// (orange preemption / green ready) that auto-dismisses.
+/// On-screen banner: red auto-close (a countdown with Cancel, then the delete), orange low-util alert
+/// and box gone, green ready / price / cheaper box. Each has a Close, or Cancel, or both.
 struct ToastView: View {
     let text: String
-    var bg = Color(red: 0.74, green: 0.18, blue: 0.15)
+    static let red = Color(red: 0.74, green: 0.18, blue: 0.15)
+    var bg = ToastView.red
     private let fg = Color.white
     var icon = "exclamationmark.triangle.fill"
     var actionTitle: String? = nil          // optional primary action (e.g. "Request") shown before Close
@@ -47,15 +48,31 @@ struct ToastView: View {
     }
 
     /// The message broken at spaces only, so a word (a box name such as `data-prep-n2-highmem-32`) never
-    /// splits, not even at its hyphens; a line holds at most `maxLine` pt unless one word is wider.
+    /// splits, not even at its hyphens. One line when it fits in `maxLine` pt; else the fewest lines that
+    /// width allows, as even as the spaces let them be: the narrowest width that needs no more lines (as
+    /// CSS text-wrap: balance; toast.js does the same). A full line over a short one read badly.
     /// Text's own wrapping broke lines at hyphens, and its width came out a hair short of the measured
     /// one line, so a 66-character alert wrapped its last word (Shaul, 2026-11-26).
-    var lines: [String] {
+    var lines: [String] { Self.balanced(text, cap: Self.maxLine) }
+    static func balanced(_ text: String, cap: CGFloat) -> [String] {
+        let most = wrap(text, cap).count
+        var hi = cap.rounded(.down)
+        // Widths are whole points (width rounds up), so this finds the narrowest exactly; never under the
+        // widest word, which stands on a line of its own at any width.
+        var lo = min(hi, text.split(whereSeparator: \.isWhitespace).map { width(String($0)) }.max() ?? 0)
+        while lo < hi {
+            let mid = ((lo + hi) / 2).rounded(.down)
+            if wrap(text, mid).count <= most { hi = mid } else { lo = mid + 1 }
+        }
+        return wrap(text, hi)
+    }
+    /// Greedy: each line takes words while it stays within `cap` pt; a word wider than that stands alone.
+    static func wrap(_ text: String, _ cap: CGFloat) -> [String] {
         text.components(separatedBy: "\n").flatMap { para -> [String] in
             var out: [String] = [], cur = ""
             for w in para.components(separatedBy: " ") {
                 let cand = cur.isEmpty ? w : cur + " " + w
-                if !cur.isEmpty, Self.width(cand) > Self.maxLine { out.append(cur); cur = w } else { cur = cand }
+                if !cur.isEmpty, width(cand) > cap { out.append(cur); cur = w } else { cur = cand }
             }
             return out + [cur]
         }

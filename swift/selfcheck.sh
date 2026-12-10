@@ -776,6 +776,18 @@ let toastLines = ToastView(text: longAlert).lines
 precondition(toastLines.count > 1 && toastLines.joined(separator: " ") == longAlert, "lines break only at spaces")
 precondition(toastLines[0].hasPrefix("train-run-a1b2c3d4-h100-mega-8g-0001-box7 "), "the box name stays whole")
 precondition(ToastView(text: "data-prep-n2-highmem-32 (32 cores CPU): hardware util CPU 11% (< 30%) for 5 min").lines.count == 1)
+// A banner too wide for one line takes the fewest lines its cap allows (907 pt: 60% of a 1512 pt screen),
+// as even as the spaces let them be: no other split at a space has a narrower widest line. The swap
+// banner was one full line over two words.
+let swapText = "Swap: carol-h100x8-a (8×H100) → us-west2 (save $17.14/hr). Creating the cheaper box; the pricier one is deleted once it's up."
+let swapLines = ToastView.balanced(swapText, cap: 907), swapWords = swapText.components(separatedBy: " ")
+let bestSplit = (1..<swapWords.count).map { k in
+    max(ToastView.width(swapWords[..<k].joined(separator: " ")), ToastView.width(swapWords[k...].joined(separator: " ")))
+}.min()!
+precondition(ToastView.width(swapText) > 907 && swapLines.count == 2 && swapLines.joined(separator: " ") == swapText
+             && swapLines.map(ToastView.width).max()! == bestSplit, "two lines as even as the spaces allow: \(swapLines)")
+precondition(ToastView.balanced("carol-h100x8-a (8×H100) is ready", cap: 907) == ["carol-h100x8-a (8×H100) is ready"], "fits: one line")
+precondition(ToastView.balanced(longAlert, cap: 560).count == ToastView.wrap(longAlert, 560).count, "the fewest lines the cap allows")
 
 func hwRow(_ label: String, _ mt: String, _ gpus: Int) -> Row {
     Row(id: "h", name: "h", label: label, machineType: mt, region: "us-central1", spot: true, hr: 1, gpus: gpus)
@@ -938,6 +950,28 @@ precondition(episode(false, 121).ended == ["a"] && lowSince.isEmpty && lowFired.
 precondition(episode(true, 200).fire.isEmpty
              && MeterModel.lowEpisodes(since: &lowSince, fired: &lowFired, readings: [], dur: 60, now: spendNow).ended.isEmpty
              && lowSince.isEmpty, "a box gone ends it")
+// Auto-close counts down before it deletes (times are offsets from one instant, never the clock). At a poll
+// a box no longer idle (recovered, gone, or auto-close off) stops its countdown, even when due; between
+// polls (idle nil) only the deadline counts. Tauri's an_auto_close_counts_down_and_can_be_cancelled.
+func at(_ s: Double) -> Date { spendNow.addingTimeInterval(s) }
+let due = ["a": at(MeterModel.autoCloseCountdown), "b": at(MeterModel.autoCloseCountdown)]
+precondition(MeterModel.countdownStep(due, idle: ["a", "b"], now: at(60)) == ([], []), "an idle box counts on")
+precondition(MeterModel.countdownStep(due, idle: ["a"], now: at(60)) == ([], ["b"]), "a recovered or gone box stops")
+precondition(MeterModel.countdownStep(due, idle: nil, now: at(119)) == ([], []), "nothing closes early")
+precondition(MeterModel.countdownStep(due, idle: nil, now: at(120)) == (["a", "b"], []), "at 0 the box closes")
+precondition(MeterModel.countdownStep(due, idle: [], now: at(120)) == ([], ["a", "b"]), "a box not idle is never closed")
+// Cancel restarts the idle time: the next countdown needs another whole duration from the Cancel.
+var cdSince = ["a": at(0)], cdFired: Set<String> = ["a"]
+MeterModel.restartIdle("a", since: &cdSince, fired: &cdFired, now: at(100))
+func idleAgain(_ s: Double) -> [String] {
+    MeterModel.lowEpisodes(since: &cdSince, fired: &cdFired, readings: [("a", true)], dur: 60, now: at(s)).fire
+}
+precondition(idleAgain(159).isEmpty && idleAgain(160) == ["a"], "after Cancel, a whole idle duration again")
+precondition(MeterModel.autoCloseText("carol-h100x8-a (8×H100)", threshold: 10, minutes: 30, left: 119.2)
+             == "AUTO-CLOSING carol-h100x8-a (8×H100) in 2:00 — idle < 10% for 30 min"
+             && MeterModel.autoCloseText("x", threshold: 10, minutes: 30, left: 0) == "AUTO-CLOSING x in 0:00 — idle < 10% for 30 min"
+             && MeterModel.autoCloseText("x", threshold: 10.5, minutes: 30) == "AUTO-CLOSING x: idle < 10% for 30 min",
+             "the auto-close banner's words (Tauri's auto_close_text)")
 // Auto-close and swaps delete only the identifier's own boxes: never a watch-list box, nothing while the
 // identifier is empty. Tauri's only_owned_boxes_can_be_closed.
 precondition(MeterModel.owns("Alice-h100-8g", "alice") && !MeterModel.owns("bob-h100-8g", "alice")

@@ -47,6 +47,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     /// price toast can't wipe the swap offer (Tauri stacks each toast).
     private var cheaper: NSPanel?
     private var notify: NSPanel?
+    /// The auto-close countdowns' own panel too: no later banner may hide a Cancel.
+    private var countdown: NSPanel?
     private var statusItem: NSStatusItem?   // menu-bar icon, always there; only the widget toggles
     private var traySink: AnyCancellable?
 
@@ -92,6 +94,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             let swallow = MainActor.assumeIsolated { () -> Bool in
                 guard let self, count == 2, let win = e.window else { return false }
                 if win === self.panel { self.toggleTrayMode(); return true }
+                // A hidden countdown would still delete its box: only Cancel (or its end) removes it.
+                if win === self.countdown { return false }
                 Self.closeOnDoubleClick(win, at: at)
                 return false
             }
@@ -107,7 +111,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             }
         }
 
-        model.onAlert = { [weak self] msg in self?.showAlert(msg) }
+        model.onAlert = { [weak self] msg in self?.showAlert(msg, bg: .orange) }   // low util: box gone's orange
+        model.onAutoClose = { [weak self] msg in self?.showAlert(msg, bg: ToastView.red) }
+        model.onCountdowns = { [weak self] list in self?.showCountdowns(list) }
         model.onAlertsCleared = { [weak self] in
             guard let self, self.alertShowing else { return }   // recovered → drop the banner (unless a price toast replaced it)
             self.toast?.orderOut(nil); self.alertShowing = false
@@ -190,14 +196,30 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     private func closeUpdateWindow() { updateWindow?.close() }   // windowWillClose does the state reset
 
-    /// Low-utilization alert: elegant system sound + a red banner. It fires once per box and the
+    /// Low-utilization alert (orange) or an auto-close's delete (red): elegant system sound + a banner.
+    /// It fires once per box and the
     /// widget keeps the state (⚠ N low, red rows, warn border), so the banner is the attention, not
     /// the record: it lingers `alertLinger`.
-    private func showAlert(_ msg: String) {
+    private func showAlert(_ msg: String, bg: Color) {
         NSSound(named: NSSound.Name(Config.alertSound))?.play()
         alertShowing = true
-        presentToast(ToastView(text: msg, onClose: { [weak self] in self?.toast?.orderOut(nil); self?.alertShowing = false }),
+        presentToast(ToastView(text: msg, bg: bg, onClose: { [weak self] in self?.toast?.orderOut(nil); self?.alertShowing = false }),
                      into: &toast, linger: Self.alertLinger)
+    }
+
+    /// The auto-close countdowns, one red banner each with its live m:ss and Cancel, below the other
+    /// banners. They stay until Cancel, the delete, or the box no longer idle; [] hides them.
+    private func showCountdowns(_ list: [MeterModel.CloseCountdown]) {
+        guard !list.isEmpty else { countdown?.orderOut(nil); return }
+        let model = model
+        presentToast(TimelineView(.periodic(from: .now, by: 1)) { tl in
+            VStack(spacing: 6) {
+                ForEach(list, id: \.id) { c in
+                    ToastView(text: c.text(c.until.timeIntervalSince(tl.date)), actionTitle: "Cancel",
+                              onAction: { model.cancelAutoClose(c.id) })
+                }
+            }
+        }, into: &countdown, top: 152)
     }
 
     /// How long a util alert stays on screen. Long enough to read and copy the box name, short

@@ -129,12 +129,23 @@ Low utilization (GPU/CPU), opt-in idle auto-close, a Slack webhook.
 - Auto-close uses the low-utilization rule (GPU and/or CPU, with network traffic counting as
   activity when that setting is on) and needs an unbroken idle stretch: a poll with no reading
   starts the count again.
+- Auto-close counts down before it deletes. When a box has been idle for the set time, a red banner
+  shows `AUTO-CLOSING <box> in 2:00 — idle < 10% for 30 min`, its time left ticking, with **Cancel**.
+  At 0:00 the box is deleted as before: the same delete, the red
+  `AUTO-CLOSING <box>: idle < 10% for 30 min` banner, its sound and the Slack post. **Cancel** deletes
+  nothing, and the box's idle time starts again from zero. The countdown also stops, and nothing is
+  deleted, when the box goes above the threshold, is no longer listed, or auto-close is switched off
+  or its threshold or duration changes.
 
 ## Notifications
 
 Box ready, cheaper box, price alert, swap, box gone, low utilization, auto-close. Each toast has a
 copy button. Every toast about a box names its hardware after its name: `(8×H100)`, or
-`(64 cores CPU)` for a CPU box.
+`(64 cores CPU)` for a CPU box. A toast's text is one line when it fits; else two lines of about the
+same length, and the toast is only as wide as its longer line (more lines only when two cannot hold
+the text). Lines break only at spaces, and a toast's text is at most 60% of the screen wide (1000 pt
+at most). Green is good news (box ready, cheaper box, price alert, swap), orange is box gone and low
+utilization, red is auto-close.
 
 - **Box ready**<br><img src="screenshots/toast-ready-36d5b6eb.png" width="445">
 - **Cheaper box found** (**Request** swaps)<br><img src="screenshots/toast-cheaper-88ef3419.png" width="893">
@@ -142,7 +153,7 @@ copy button. Every toast about a box names its hardware after its name: `(8×H10
 - **Swap started / done**<br><img src="screenshots/toast-swap-ca3d6f25.png" width="1120"><br><img src="screenshots/toast-swapped-4d5999da.png" width="773">
 - **Box gone** (closed, auto-closed, preempted or at its run cap)<br><img src="screenshots/toast-gone-56f03078.png" width="612">
 - **Low utilization**<br><img src="screenshots/toast-alert-1aee3533.png" width="767">
-- **Auto-closing** an idle box<br><img src="screenshots/toast-autoclose-d39ec5a1.png" width="655">
+- **Auto-closing** an idle box: first the countdown with **Cancel**, then at 0:00 this banner<br><img src="screenshots/toast-autoclose-d39ec5a1.png" width="655">
 
 ## Leaderboard
 
