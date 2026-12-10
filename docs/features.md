@@ -62,7 +62,8 @@ Total <span>$</span>/hr and GPUs; per box uptime, GPU/CPU %, <span>$</span>/hr a
 ## Tray icon
 
 Hover for machines, click for the menu, double-click to show or hide the widget. Always there. It
-remembers the mode and Keep on top.
+remembers the mode and Keep on top. Show Widget puts the widget back where it was, moved fully onto
+the screen when a part of it would be off it, and a widget that grows keeps its top edge in place.
 
 A white chip on an oval, with a thin white edge that keeps it visible on a coloured menu bar. The
 oval's colour: your boxes' average utilization, red → amber → green.
