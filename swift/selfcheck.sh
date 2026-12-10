@@ -32,6 +32,11 @@ try msg.write(to: URL(fileURLWithPath: "msg.bin"))
 pricingDemo()   // SkyPilot catalog parse + region-aware lookup logic
 billingDemo()   // BigQuery table guard + per-user cost fold
 transferDemo()  // data transfer: billing month, bill patterns, list prices, estimate after the bill
+// No project: no transfer line, since a $0 would read as measured, and no price read either (Tauri's
+// no_project_gives_no_line_and_reads_no_prices).
+var transferPricesRead = false
+let noProjectLine = await Transfer.month(projects: [], token: "", prices: { transferPricesRead = true; return nil })
+precondition(noProjectLine == nil && !transferPricesRead, "no project must give no transfer line and read no prices")
 billingCatalogDemo()   // Cloud Billing Catalog SKU parsing
 updaterDemo()   // version parse + compare
 
@@ -225,9 +230,9 @@ let earlier = await walk(["z1": []], resumed: true) { $0 == ["z1", "z2"] ? .zone
 precondition(earlier.ok && earlier.tried.isEmpty && earlier.looked == ["z1 z2"] && earlier.last == "✓ x created in z2", "\(earlier)")
 let resumedNone = await walk(["z1": []], resumed: true)
 precondition(resumedNone.ok && resumedNone.tried == ["z1"] && resumedNone.looked == ["z1 z2"], "\(resumedNone)")
-let unchecked = await walk(["z1": []], resumed: true) { _ in .unknown("Nebius sign-in needed — run: nebius iam whoami") }
+let unchecked = await walk(["z1": []], resumed: true) { _ in .unknown("Nebius sign-in needed — click the status pill to sign in") }
 precondition(!unchecked.ok && unchecked.tried.isEmpty && unchecked.last
-             == "✗ x: could not check whether it was already created — Nebius sign-in needed — run: nebius iam whoami", "\(unchecked)")
+             == "✗ x: could not check whether it was already created — Nebius sign-in needed — click the status pill to sign in", "\(unchecked)")
 // A refused create flag fails the request before any zone is tried, and says which.
 SettingsFile.shared.merge(["provisionCreateFlags": "--metadata-from-file=k=/x"])
 let refusedWalk = await walk(["z1": []])
@@ -391,10 +396,16 @@ precondition(Nebius.sshKey(home: keyHome)?.path == "\(keyDir)/google_compute_eng
 putKey("id_ecdsa.pub", "ecdsa-sha2-nistp256 E")
 precondition(Nebius.sshKey(home: keyHome)?.pub == "ecdsa-sha2-nistp256 E"
              && !Nebius.sshArgv(id: "x", ip: "203.0.113.7", home: keyHome)!.contains("-i"), "an id_* key needs no -i")
-// The CLI's stderr when signed out (0.12.316, 2026-12-09), the link cut: what to run instead.
+// The CLI's stderr when signed out (0.12.316, 2026-12-09), the link cut, and with no profile yet:
+// both read as the sign-in the status pill runs, word for word Tauri's SIGN_IN_NEEDED.
 let nebiusSignedOut = "To complete the authentication process, open the following link in your browser: https://auth.nebius.com/oauth2/authorize?client_id=nebius-cli\nError: get auth data on the client: get from wrapped tokener: authorize: get code: context deadline exceeded\n"
-precondition(Nebius.cliError(nebiusSignedOut) == "Nebius sign-in needed — run: nebius iam whoami"
+precondition(Nebius.cliError(nebiusSignedOut) == Nebius.signInNeeded
+             && Nebius.cliError("To configure nebius, run: $ nebius profile create\n") == Nebius.signInNeeded
+             && Nebius.signInNeeded == "Nebius sign-in needed — click the status pill to sign in"
              && Nebius.cliError("  Error: not found\n") == "Error: not found" && Nebius.cliError(String(repeating: "x", count: 300)).count == 240)
+// The line the pill runs in Terminal passes its allowlist from both install places (Nebius.signInCommand).
+precondition(Exec.terminalLine(["/opt/homebrew/bin/nebius", "iam", "whoami"]) != nil
+             && Exec.terminalLine(["/opt/a.b/.nebius/bin/nebius", "iam", "whoami"]) != nil, "sign-in line refused")
 print("nebius OK (setting, counts, price series, quote, listing, create request, ssh line)")
 precondition(Provisioner.modeArgs(spot: true, isCPU: false, term: "STOP", runHours: 24, localSSD: false)
              == ["--provisioning-model=SPOT", "--instance-termination-action=STOP", "--max-run-duration=24h", "--maintenance-policy=TERMINATE"])

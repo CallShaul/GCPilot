@@ -169,17 +169,20 @@ there and fill it in.
 GCPilot can also price, list, create and close spot GPU boxes on Nebius AI Cloud, beside GCP. It is
 off until `nebiusProjects` is set.
 
-1. Install the [Nebius CLI](https://docs.nebius.com/cli/install). Nebius has no Windows build, so
-   on Windows 11 install WSL first (`wsl --install` in PowerShell, then restart), and run the
-   installer inside WSL: `curl -sSL https://storage.eu-north1.nebius.cloud/cli/install.sh | bash`.
-   The Windows app runs that CLI through WSL (`~/.nebius/bin/nebius`).
-2. Sign in. In the Tauri app (the Windows app), click the status pill when it shows
-   `Nebius sign-in needed`: the app starts the CLI's sign-in and opens Nebius's sign-in page in
-   your browser, and it makes a Nebius profile first when there is none. In the Mac app, run
-   `nebius profile create` once ([configure](https://docs.nebius.com/cli/configure)).
-3. Set `nebiusProjects` in the settings file (the Settings window has no field for it yet): one
+Step by step, for macOS and Windows 11: [Set up GCP and Nebius](../README.md#set-up-gcp-and-nebius).
+In short:
+
+1. Install the [Nebius CLI](https://docs.nebius.com/cli/install): `brew install --cask nebius` on
+   macOS. Nebius has no Windows build, so on Windows 11 install WSL first (`wsl --install` in an
+   administrator PowerShell, then restart), and run the installer inside WSL:
+   `curl -sSL https://artifacts.nebius.cloud/cli/install.sh | bash`. The Windows app runs that CLI
+   through WSL (`~/.nebius/bin/nebius`).
+2. Set `nebiusProjects` in the settings file (the Settings window has no field for it yet): one
    `region=project-id` entry per Nebius region, comma or space separated, e.g.
    `"eu-north1=project-e00example, us-central1=project-e00example2"`.
+3. Sign in: click the status pill when its hover shows `Nebius sign-in needed`. The Tauri app opens
+   Nebius's sign-in page in your browser. The Mac app opens Terminal to run `nebius iam whoami`,
+   which opens that page. Both apps make a Nebius profile first when there is none.
 
 How it works:
 
@@ -188,11 +191,11 @@ How it works:
   new box answered SSH about 40 s after its create returned, so its first GPU reading comes on a later
   refresh. The Windows path through WSL has not run on a Windows machine yet.
 - **Sign-in:** GCPilot runs the Nebius CLI as it runs gcloud, with `--no-browser`. A Nebius access
-  token lasts 12 hours (Nebius docs). When the CLI needs a new sign-in, the status pill names the
-  Nebius project with `Nebius sign-in needed`. In the Tauri app, a click on the pill signs in;
-  the Mac app says `run: nebius iam whoami`, a command that opens the sign-in page. On Windows, the
-  browser hands the sign-in back to the CLI on `127.0.0.1`, which reaches it inside WSL through WSL's
-  localhost forwarding (on by default in WSL 2).
+  token lasts 12 hours (Nebius docs). When the CLI needs a new sign-in, the status pill reads
+  `N PROJECT(S) FAILED`, its hover names the Nebius project with `Nebius sign-in needed`, and a
+  click on the pill signs in (the Mac app through Terminal). On Windows, the browser hands the
+  sign-in back to the CLI on `127.0.0.1`, which reaches it inside WSL through WSL's localhost
+  forwarding (on by default in WSL 2).
 - **Projects and permissions:** a Nebius project lives in one region. A member of the tenant's
   viewers group can list and price only: creating a box needs a group that may create instances,
   such as editors or admins.

@@ -103,6 +103,11 @@ enum Nebius {
     /// What the CLI prints when it needs a new sign-in (none was made, or the last one expired). It then
     /// waits for that sign-in up to --auth-timeout, 15 min by default.
     static let signInPrompt = "To complete the authentication process"
+    /// What the CLI prints when it has no profile yet: "To configure nebius, run: $ nebius profile create".
+    static let noProfile = "nebius profile create"
+    /// The error a signed-out (or never set up) CLI reads as: the status pill then signs in. Tauri's
+    /// SIGN_IN_NEEDED, word for word.
+    static let signInNeeded = "Nebius sign-in needed — click the status pill to sign in"
     /// How long the token check waits for a sign-in: signed out, it fails after exactly this.
     static let tokenWait = "3s"
 
@@ -121,10 +126,27 @@ enum Nebius {
         return (r.status == 0, r.status == 0 ? r.out : cliError(r.err))
     }
 
-    /// The CLI's error as GCPilot shows it: its first 240 characters, or what to run to sign in again.
+    /// The CLI's error as GCPilot shows it: its first 240 characters, or that a sign-in is needed.
     static func cliError(_ err: String) -> String {
-        err.contains(signInPrompt) ? "Nebius sign-in needed — run: nebius iam whoami"   // it opens the sign-in page
+        err.contains(signInPrompt) || err.contains(noProfile) ? signInNeeded
             : String(err.trimmingCharacters(in: .whitespacesAndNewlines).prefix(240))
+    }
+
+    /// What the status pill runs in Terminal, where the CLI opens its sign-in page in the browser itself:
+    /// `nebius iam whoami`. A machine with no profile gets Tauri's nebius::sign_in profile first, made
+    /// without a sign-in: a `profile create` that signs in waits past its --auth-timeout. No command,
+    /// and what to say instead, when there is nothing to run.
+    static func signInCommand() async -> (argv: [String]?, say: String) {
+        guard let exe = Tool.find(["nebius"]) else { return (nil, "nebius CLI not installed: see docs.nebius.com/cli/install") }
+        let r = await Exec.run(exe, ["iam", "get-access-token", "--auth-timeout", tokenWait, "--no-browser"],
+                               env: Exec.toolEnv, timeout: 30)
+        if r.status == 0 { return (nil, "Nebius: signed in") }
+        if r.err.contains(noProfile) {
+            let made = await run(exe, ["profile", "create", "default", "--endpoint", "api.nebius.cloud",
+                                       "--federation-endpoint", "auth.nebius.com", "--skip-auth"], timeout: 60)
+            guard made.ok else { return (nil, "no Nebius profile, and making one failed: " + made.message) }
+        }
+        return ([exe, "iam", "whoami"], "")
     }
 
     /// The running boxes of Nebius project `project`, which is in `region`.

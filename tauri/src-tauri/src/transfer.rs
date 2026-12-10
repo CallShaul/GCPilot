@@ -8,6 +8,8 @@ use crate::settings::Settings;
 use serde::Serialize;
 use serde_json::Value;
 use std::collections::HashMap;
+use std::future::Future;
+use std::sync::Arc;
 
 /// Cloud Storage's billing service: its price list holds the internet and region transfer prices.
 const STORAGE_SERVICE: &str = "95FF-2EF5-5EA1";
@@ -307,11 +309,16 @@ pub fn assemble(month: &str, bill: Option<&[TransferLine]>, billing: &str, stora
 }
 
 /// Read the month: the bill when the export is set, then the counters after each service's newest
-/// line, in every scanned project.
-pub async fn month(s: &Settings, token: &str, prices: Option<&Prices>) -> Transfer {
+/// line, in every scanned project. None with no project: there are no counters to read, and a $0
+/// line would read as measured. `prices` is awaited only after that check, so no project means no call.
+pub async fn month(s: &Settings, token: &str, prices: impl Future<Output = Option<Arc<Prices>>>) -> Option<Transfer> {
+    let projects = s.project_ids();
+    if projects.is_empty() {
+        return None;
+    }
+    let prices = prices.await;
     let now = chrono::Utc::now().timestamp();
     let (start, name) = billing_month(now);
-    let projects = s.project_ids();
     let (bill, billing) = if !s.billing_enabled() {
         (None, "off")
     } else {
@@ -339,7 +346,7 @@ pub async fn month(s: &Settings, token: &str, prices: Option<&Prices>) -> Transf
             }
         }
     }
-    assemble(&name, bill.as_deref(), billing, storage, &vms, prices, unread)
+    Some(assemble(&name, bill.as_deref(), billing, storage, &vms, prices.as_deref(), unread))
 }
 
 #[cfg(test)]
@@ -358,6 +365,20 @@ mod tests {
         assert_eq!(billing_month(at(2027, 1, 1, 7, 0)), (at(2026, 12, 1, 8, 0), "Dec".to_string())); // Dec 31 23:00 PST
         assert_eq!(billing_month(at(2026, 7, 1, 7, 0)), (at(2026, 7, 1, 7, 0), "Jul".to_string())); // PDT
         assert_eq!(billing_month(at(2026, 3, 1, 8, 0)).1, "Mar"); // still PST on the 1st
+    }
+
+    /// No project: no line, since a $0 would read as measured, and no price read either. Swift's
+    /// selfcheck checks the same.
+    #[tokio::test]
+    async fn no_project_gives_no_line_and_reads_no_prices() {
+        use std::sync::atomic::{AtomicBool, Ordering};
+        let read = AtomicBool::new(false);
+        let prices = async {
+            read.store(true, Ordering::SeqCst);
+            None::<Arc<Prices>>
+        };
+        assert!(month(&Settings::default(), "", prices).await.is_none());
+        assert!(!read.load(Ordering::SeqCst), "the price list was read with no project");
     }
 
     fn sku(desc: &str, unit: &str, rates: &[(f64, &str, i64)]) -> Value {

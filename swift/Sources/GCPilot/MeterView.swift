@@ -35,6 +35,11 @@ struct MeterView: View {
     private var snap: Snapshot { model.snapshot }
     private var alerting: Bool { !model.alertingBoxes.isEmpty }
     private var warn: Bool { snap.error == nil && alerting }   // border flags util alerts
+    /// The pill reads N PROJECTS FAILED and one is a signed-out Nebius CLI: a click signs in (app.js's
+    /// nebius_sign_in fix).
+    private var nebiusSignIn: Bool {
+        snap.error == nil && !model.stale && snap.projectErrors.contains { $0.contains(Nebius.signInNeeded) }
+    }
 
     /// Status pill: no projects (amber) > offline (red) > stale / failed projects / billing-failed
     /// (amber) > live (green).
@@ -187,6 +192,14 @@ struct MeterView: View {
                         .foregroundColor(statusLine.color)
                         .fixedSize()
                         .hoverTip(statusLine.help + "\n\nClick to run gcloud auth login.")
+                } else if nebiusSignIn {
+                    Button { model.signInToNebius() } label: { Text(statusLine.text) }
+                        .buttonStyle(.plain)
+                        .font(.system(size: 12, weight: .semibold, design: .monospaced))
+                        .foregroundColor(statusLine.color)
+                        .fixedSize()
+                        .hoverTip(statusLine.help + "\n\nClick to sign in to Nebius: Terminal runs its sign-in, "
+                                  + "which opens the page in your browser.")
                 } else {
                     Text(statusLine.text)
                         .font(.system(size: 12, weight: .medium, design: .monospaced))

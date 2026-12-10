@@ -951,6 +951,19 @@ final class MeterModel: ObservableObject {
         }
     }
 
+    /// One-click Nebius sign-in from the status pill, as Tauri's nebius_sign_in: the CLI's own sign-in
+    /// runs in Terminal and opens its page in the browser (a first run makes the profile too). The
+    /// project error clears on the first refresh after the CLI holds a token.
+    func signInToNebius() {
+        provisionStatus = "opening the Nebius sign-in…"
+        Task {
+            let (argv, say) = await Nebius.signInCommand()   // off-main: the CLI's token check
+            guard let argv else { provisionStatus = say; refreshNow(); return }
+            provisionStatus = Exec.openInTerminal(argv) ? Self.signInHint
+                : "can't open a terminal — run: nebius " + argv.dropFirst().joined(separator: " ")
+        }
+    }
+
     func closeMachine(_ row: Row) {
         // A swap still building this box's replacement is moot once the box goes: its new box would run unasked.
         for p in pending where p.swapClose.map({ $0.name == row.name && $0.zone == row.zone && $0.project == row.project }) == true {

@@ -314,13 +314,7 @@ impl Client {
             price(s, cat, bill, mt, region, spot, Some((accel, gpus))).unwrap_or(0.0)
         };
         let gpu_only = s.flag("gpuOnly", false);
-        // No project, no counters to read: no line, rather than a $0 that reads as measured.
-        let moved = if projects.is_empty() {
-            None
-        } else {
-            let prices = self.refresh_transfer_prices(s, &token).await;
-            Some(transfer::month(s, &token, prices.as_deref()).await)
-        };
+        let moved = transfer::month(s, &token, self.refresh_transfer_prices(s, &token)).await;
         let mut audit = windows::windowed_cost(&events, all, &prefix, true, gpu_only, &denied, &rate);
         if !s.billing_enabled() {
             audit.transfer = moved;

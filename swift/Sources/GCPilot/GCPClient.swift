@@ -247,8 +247,8 @@ actor GCPClient {
             w.costIncomplete = incomplete
             return w
         }
-        var moved: Transfer?   // no project, no counters to read: no line, rather than a $0 that reads as measured
-        if !Settings.projectIDs.isEmpty { moved = await Transfer.month(token: token, prices: await refreshTransferPrices(token: token)) }
+        let moved = await Transfer.month(projects: Settings.projectIDs, token: token,
+                                         prices: { await self.refreshTransferPrices(token: token) })
         var auditW = reconstruct(priced: true)
         auditW.transfer = moved
         guard Settings.billingEnabled else { return auditW }

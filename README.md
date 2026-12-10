@@ -30,20 +30,191 @@ Download the newest build from [Releases](https://github.com/CallShaul/GCPilot/r
 - **Windows 11:** run `GCPilot_<version>_x64-setup.exe`. It is not code-signed, so SmartScreen may
   stop it: click **More info**, then **Run anyway**.
 
-GCPilot needs the [gcloud CLI](https://cloud.google.com/sdk/docs/install), signed in with
-`gcloud auth login`, and its beta component (`gcloud components install beta`) for Add machine's
-availability, preemption and newer-GPU quota columns.
+Then connect it to your clouds: [Set up GCP and Nebius](#set-up-gcp-and-nebius).
 
 On an Intel Mac, or for updates in one click, [build from source](docs/setup.md#build-from-source).
 
-## First run
+## Set up GCP and Nebius
 
-1. The first launch opens Settings: enter your identifier, the user part of your box names
-   (`alice` for `alice-h100-8g-train`).
-2. In Settings › Connection, set `projectIDs`: the GCP projects to scan.
+GCPilot reaches each cloud through that cloud's own command-line tool: the gcloud CLI for GCP, and
+the Nebius CLI for Nebius (optional). Click a heading to open its steps.
 
-The widget then shows your boxes. To create boxes, see exact billing or add Nebius, read
-[Setup](docs/setup.md).
+<details>
+<summary><b>GCP on macOS</b></summary>
+
+1. Install the gcloud CLI with [Homebrew](https://brew.sh), or with
+   [Google's installer](https://cloud.google.com/sdk/docs/install):
+
+   ```bash
+   brew install --cask gcloud-cli
+   ```
+
+2. Sign in, and add the beta component (Add machine reads availability, preemption and newer-GPU
+   quota with it):
+
+   ```bash
+   gcloud auth login
+   gcloud components install beta
+   ```
+
+3. Open GCPilot. Its first launch opens Settings: type your identifier, the user part of your box
+   names (`alice` for `alice-h100-8g-train`). Leave it empty to see every box.
+4. Click the **Connection** tab. Under **GCP connection**, type the IDs of the projects to scan,
+   separated by commas (`gcloud projects list` shows them). Click **Save**.
+
+The widget then shows your boxes. To open Settings again, click GCPilot's menu-bar icon, then
+**Settings…**.
+
+- Your Google account needs read roles on those projects: Compute Viewer to list boxes, Monitoring
+  Viewer for GPU use, and Logs Viewer for spend ([every role](docs/setup.md#permissions)).
+- Optional, on the same tab: the **Cloud Billing export** for exact spend, and a **Provisioning**
+  project and boot image to create boxes ([details](docs/setup.md#connect-your-gcp-organization)).
+
+</details>
+
+<details>
+<summary><b>GCP on Windows 11</b></summary>
+
+1. Install the gcloud CLI. In PowerShell:
+
+   ```powershell
+   winget install -e --id Google.CloudSDK
+   ```
+
+   Or run [Google's installer](https://cloud.google.com/sdk/docs/install).
+2. Open a new PowerShell window, so that it finds `gcloud`. Sign in, and add the beta component
+   (Add machine reads availability, preemption and newer-GPU quota with it):
+
+   ```powershell
+   gcloud auth login
+   gcloud components install beta
+   ```
+
+3. Open GCPilot. Its first launch opens Settings: type your identifier, the user part of your box
+   names (`alice` for `alice-h100-8g-train`). Leave it empty to see every box.
+4. Click the **Connection** tab. Under **GCP connection**, type the IDs of the projects to scan,
+   separated by commas (`gcloud projects list` shows them). Click **Save**.
+
+The widget then shows your boxes. To open Settings again, click GCPilot's icon in the taskbar's
+notification area (Windows 11 can hide it under the **^** arrow), then **Settings…**.
+
+- Your Google account needs read roles on those projects: Compute Viewer to list boxes, Monitoring
+  Viewer for GPU use, and Logs Viewer for spend ([every role](docs/setup.md#permissions)).
+- Optional, on the same tab: the **Cloud Billing export** for exact spend, and a **Provisioning**
+  project and boot image to create boxes ([details](docs/setup.md#connect-your-gcp-organization)).
+
+</details>
+
+<details>
+<summary><b>Nebius on macOS (optional)</b></summary>
+
+With your Nebius projects set, GCPilot lists, prices, creates and closes Nebius spot GPU boxes
+beside your GCP boxes. Set up GCP first: step 3 edits the settings file that GCP's setup saved.
+
+1. Install the Nebius CLI:
+
+   ```bash
+   brew install --cask nebius
+   ```
+
+   Or run [Nebius's installer](https://docs.nebius.com/cli/install), then open a new Terminal
+   window:
+
+   ```bash
+   curl -sSL https://artifacts.nebius.cloud/cli/install.sh | bash
+   ```
+
+2. Find your project IDs. In the [Nebius console](https://console.nebius.com), open the list of
+   projects, and copy the ID (`project-e00…`) of each project you use. A project is in one region:
+   Nebius names its default projects `default-project-<region>`, for example
+   `default-project-eu-north1`.
+3. Add the projects to the settings file (the Settings window has no Nebius field yet). In
+   Terminal:
+
+   ```bash
+   nano ~/.config/gcpilot/gcpilot-settings.json
+   ```
+
+   Below the first line (`{`), add this line, with one `region=project-id` entry per project,
+   separated by commas. If the file already has a `nebiusProjects` line, put the entries between
+   its quotes instead.
+
+   ```text
+   "nebiusProjects": "eu-north1=project-e00example, us-central1=project-u00example",
+   ```
+
+   Save with Ctrl+O and Enter, then quit with Ctrl+X. GCPilot reads the file again by itself.
+4. Sign in. The status pill now reads `1 PROJECT FAILED` (one for each Nebius project), and its
+   hover says `Nebius sign-in needed`. Click the pill: Terminal runs `nebius iam whoami`, which
+   opens Nebius's sign-in page in your browser. The first time, macOS can ask you to let GCPilot
+   control Terminal. When the CLI has no profile yet, GCPilot makes one first. A sign-in lasts 12
+   hours, then the pill asks again.
+5. To create Nebius boxes, you need:
+   - a Nebius group that can create instances, such as editors or admins (viewers can only list
+     and price);
+   - an SSH key in `~/.ssh`. To make one: `ssh-keygen -t ed25519`.
+
+   Then, in Add machine, tick a `nebius:<region>` row.
+
+</details>
+
+<details>
+<summary><b>Nebius on Windows 11 (optional)</b></summary>
+
+With your Nebius projects set, GCPilot lists, prices, creates and closes Nebius spot GPU boxes
+beside your GCP boxes. Nebius has no Windows CLI, so GCPilot runs its Linux CLI in WSL (Windows
+Subsystem for Linux). Set up GCP first: step 4 edits the settings file that GCP's setup saved.
+These steps have not run on a Windows machine yet: if a step fails, please open an issue.
+
+1. Install WSL. Open PowerShell with **Run as administrator**, then:
+
+   ```powershell
+   wsl --install
+   ```
+
+   Restart Windows if it asks. Ubuntu then opens (else, open **Ubuntu** from the Start menu) and
+   asks for a new Linux user name and password.
+2. In the Ubuntu window, install the Nebius CLI:
+
+   ```bash
+   curl -sSL https://artifacts.nebius.cloud/cli/install.sh | bash
+   ```
+
+   GCPilot finds it there (`~/.nebius/bin/nebius` in WSL). It needs nothing on the Windows `PATH`.
+3. Find your project IDs. In the [Nebius console](https://console.nebius.com), open the list of
+   projects, and copy the ID (`project-e00…`) of each project you use. A project is in one region:
+   Nebius names its default projects `default-project-<region>`, for example
+   `default-project-eu-north1`.
+4. Add the projects to the settings file (the Settings window has no Nebius field yet). Press
+   Win+R, type this line, and press Enter:
+
+   ```text
+   notepad %APPDATA%\GCPilot\gcpilot-settings.json
+   ```
+
+   Below the first line (`{`), add this line, with one `region=project-id` entry per project,
+   separated by commas. If the file already has a `nebiusProjects` line, put the entries between
+   its quotes instead. Then save.
+
+   ```text
+   "nebiusProjects": "eu-north1=project-e00example, us-central1=project-u00example",
+   ```
+
+   GCPilot reads the file again by itself.
+5. Sign in. The status pill now reads `1 PROJECT FAILED` (one for each Nebius project), and its
+   hover says `Nebius sign-in needed`. Click the pill: GCPilot opens Nebius's sign-in page in your
+   browser. When the CLI has no profile yet, GCPilot makes one first. A sign-in lasts 12 hours,
+   then the pill asks again.
+6. To create Nebius boxes, you need:
+   - a Nebius group that can create instances, such as editors or admins (viewers can only list
+     and price);
+   - an SSH key in `C:\Users\<you>\.ssh`. To make one, in PowerShell: `ssh-keygen -t ed25519`.
+
+   Then, in Add machine, tick a `nebius:<region>` row.
+
+</details>
+
+More on each setting: [Setup](docs/setup.md).
 
 ## Screenshots
 

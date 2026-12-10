@@ -265,9 +265,12 @@ struct Transfer {
     }
 
     /// Read the month: the bill when the export is set, then the counters after each service's newest
-    /// line, in every scanned project.
-    static func month(token: String, prices: Prices?) async -> Transfer {
-        let now = Date(), (start, name) = billingMonth(now), projects = Settings.projectIDs
+    /// line, in every scanned project. nil with no project: there are no counters to read, and a $0
+    /// line would read as measured. `prices` runs only after that check, so no project means no call.
+    static func month(projects: [String], token: String, prices: () async -> Prices?) async -> Transfer? {
+        guard !projects.isEmpty else { return nil }
+        let prices = await prices()
+        let now = Date(), (start, name) = billingMonth(now)
         var bill: [Line]?, billing = "off"
         if Settings.billingEnabled {
             bill = await Self.bill(table: Settings.billingTable, project: Settings.billingProject, projects: projects, token: token)
