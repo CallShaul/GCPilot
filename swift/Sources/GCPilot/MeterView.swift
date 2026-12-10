@@ -153,7 +153,7 @@ struct MeterView: View {
                                             v.translation.height - lastResize.height)
                     lastResize = v.translation
                 }
-                .onEnded { _ in lastResize = .zero; controller.persistWidth() }
+                .onEnded { _ in lastResize = .zero }
         )
     }
 

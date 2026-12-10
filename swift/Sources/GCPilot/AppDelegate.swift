@@ -689,10 +689,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         if !top { f.origin.y += (f.size.height - newH) }    // bottom corners keep the top anchored
         f.size = NSSize(width: newW, height: newH)          // top corners keep the bottom (origin.y) anchored
         panel.setFrame(f, display: true)
+        // Saved at every step, as the Tauri app saves at every resize: SwiftUI calls no onEnded for a
+        // cancelled drag, so a save there alone can lose the new width for the next launch.
+        Settings.setWidgetWidth(newW)
     }
-
-    /// Persist the current width so the chosen size returns on the next launch.
-    func persistWidth() { Settings.setWidgetWidth(panel.frame.size.width) }
 
     /// Keep the panel height at the content height (or the user's taller chosen height), anchored at
     /// the top: on each measured height and display change; never shrinks below the content.
