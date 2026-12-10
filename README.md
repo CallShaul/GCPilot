@@ -8,7 +8,7 @@ Nebius costs right now, and can close the idle ones for you.
 [![License: Apache 2.0](https://img.shields.io/github/license/CallShaul/GCPilot)](LICENSE)
 [![GitHub stars](https://img.shields.io/github/stars/CallShaul/GCPilot?style=social)](https://github.com/CallShaul/GCPilot/stargazers)
 
-<p align="center"><img src="docs/screenshots/widget-67f49efd.png" width="440"></p>
+<p align="center"><img src="docs/screenshots/widget-2c43a7fe.png" width="440"></p>
 
 - **See what every box costs, live:** <span>$</span>/hr, GPU and CPU use, and network traffic, for
   GCP and Nebius boxes side by side.
@@ -42,6 +42,37 @@ On an Intel Mac, or for updates in one click, [build from source](docs/setup.md#
 
 The widget then shows your boxes. To create boxes, see exact billing or add Nebius, read
 [Setup](docs/setup.md).
+
+## Screenshots
+
+The Mac app with a sample fleet (made-up boxes and availability; prices other than the boxes' own are
+live catalog quotes). The Tauri app looks the same.
+
+<table>
+<tr>
+<td valign="top"><b>Machine details</b><br><img src="docs/screenshots/machine-details-1bfbc385.png" width="316"></td>
+<td valign="top"><b>Settings</b><br><img src="docs/screenshots/settings-d0024da2.png" width="420"></td>
+</tr>
+<tr>
+<td valign="top"><b>Add machine</b><br><img src="docs/screenshots/add-machine.png" width="380"></td>
+<td valign="top"><b>Create price alert</b><br><img src="docs/screenshots/price-alert.png" width="380"></td>
+</tr>
+</table>
+
+**Menu-bar / tray icon:** the oval's colour is your boxes' average utilization, and the number is
+the boxes billing now ([every state](docs/features.md#tray-icon)).
+
+<img src="docs/screenshots/menu-bar-icon-ba431464.png" width="768">
+
+**Notifications:**
+
+- **Box ready**<br><img src="docs/screenshots/toast-ready-36d5b6eb.png" width="445">
+- **Cheaper box found** (**Request** swaps)<br><img src="docs/screenshots/toast-cheaper-88ef3419.png" width="893">
+- **Price alert** hit<br><img src="docs/screenshots/toast-price-a40c7160.png" width="613">
+- **Swap started / done**<br><img src="docs/screenshots/toast-swap-ca3d6f25.png" width="1120"><br><img src="docs/screenshots/toast-swapped-4d5999da.png" width="773">
+- **Box gone** (closed, auto-closed, preempted or at its run cap)<br><img src="docs/screenshots/toast-gone-56f03078.png" width="612">
+- **Low utilization**<br><img src="docs/screenshots/toast-alert-1aee3533.png" width="767">
+- **Auto-closing** an idle box<br><img src="docs/screenshots/toast-autoclose-d39ec5a1.png" width="655">
 
 ## Docs
 

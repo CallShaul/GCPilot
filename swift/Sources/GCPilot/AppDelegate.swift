@@ -515,7 +515,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     /// 18 pt tall: a 24×17 oval coloured by u in the util-cell gradient (red idle →
     /// green busy; blue only with no boxes at all, gray with boxes but no reading yet) with a white
-    /// chip on it (drawChip),
+    /// chip on it (drawChip) and a white edge inside its rim (MeterModel.ring),
     /// the number of boxes billing now at its bottom-right and their rounded total
     /// (MeterModel.trayCost) at its top-right, both outside the oval, in the bar's label colour (black
     /// on a light bar, white on a dark one; resolved per draw, so it follows a switch), and the
@@ -546,6 +546,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             let c = u.map { MeterModel.utilRGB($0, red: MeterModel.iconRed) }
             (boxes == 0 ? noBoxBlue : c.map { NSColor(red: $0.r, green: $0.g, blue: $0.b, alpha: 1) } ?? NSColor(white: 0.45, alpha: 1)).setFill()
             NSBezierPath(ovalIn: oval).fill()
+            let edge = NSBezierPath(ovalIn: oval.insetBy(dx: MeterModel.ring / 2, dy: MeterModel.ring / 2))
+            edge.lineWidth = MeterModel.ring   // inside the oval: the badge keeps its size and place
+            NSColor.white.setStroke()
+            edge.stroke()
             drawChip(at: NSPoint(x: oval.midX, y: oval.midY))
             text.draw(at: NSPoint(x: oval.maxX, y: font.descender))   // baseline on the image's bottom edge
             if let total { total.draw(at: NSPoint(x: oval.maxX, y: 18 - total.size().height)) }   // line top on the top edge

@@ -688,6 +688,9 @@ final class MeterModel: ObservableObject {
     /// no icon set. Tauri's tray::CHIP holds the same numbers.
     nonisolated static let chip = (side: 7.4, corner: 1.2, frame: 1.3, pins: 3, gap: 2.1, pinLen: 1.9, pinW: 1.1,
                                    die: 2.6, dieCorner: 0.4)
+    /// The white edge inside the icon's oval, in pt (AppDelegate.utilBar), so the badge shows on a menu bar
+    /// of its own colour (Shaul, 2026-12-10: "blue on blue is barely seen"). Tauri's tray::RING.
+    nonisolated static let ring = 1.0
 
     /// One box's reading for the menu-bar bar and its hover: a GPU box's mean GPU util, a CPU-only
     /// box's CPU %. nil = no reading.

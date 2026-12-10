@@ -66,8 +66,9 @@ and build again: on Windows, the in-app Update opens the download page. For the 
   `.dmg` comes from `swift/make_dmg.sh`.
 
 Details in each folder's README ([`swift/`](../swift/README.md), [`tauri/`](../tauri/README.md)).
-Tests: `test_update_signature.sh` (signed updates only) and `test_markdown_dollars.sh` (no `$` pair
-that GitHub would show as a formula) each print ALL PASS.
+Tests: `test_update_signature.sh` (signed updates only), `test_markdown_dollars.sh` (no `$` pair
+that GitHub would show as a formula) and `test_readme_pictures.sh` (the README shows every
+screenshot) each print ALL PASS.
 
 ## Connect your GCP organization
 

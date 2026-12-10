@@ -48,21 +48,22 @@ Total <span>$</span>/hr and GPUs; per box uptime, GPU/CPU %, <span>$</span>/hr a
 Hover for machines, click for the menu, double-click to show or hide the widget. Always there. It
 remembers the mode and Keep on top.
 
-A white chip on an oval. The oval's colour: your boxes' average utilization, red → amber → green.
+A white chip on an oval, with a thin white edge that keeps it visible on a coloured menu bar. The
+oval's colour: your boxes' average utilization, red → amber → green.
 Blue: no boxes running. Gray with ?: the box count is unknown (offline, signed out, or a project
 failed to list). Gray with a number: no reading yet. Number: boxes billing now; above it, their
 total <span>$</span>/hr in whole dollars (87<span>$</span> for <span>$</span>86.72/hr; not on
 Windows' square tray icon, where the hover has it). Orange number at the bottom-left: create
 requests still trying to get a box.
 
-<img src="screenshots/menu-bar-icon-62e2c1c9.png" width="768">
+<img src="screenshots/menu-bar-icon-ba431464.png" width="768">
 
 Hover lists every machine:
 
 ```
 GCPilot · 3 boxes · avg 66% · $73.18/hr
-alice-h100-8g-train · 8×H100 · spot · GPU 92% · $47.02/hr
-alice-h200-8g-eval · 8×H200 · spot · GPU 40% · $25.62/hr
+alice-h200-8g-eval · 8×H200 · spot · GPU 40% · $47.02/hr
+alice-h100-8g-train · 8×H100 · spot · GPU 92% · $25.62/hr
 alice-e2-standard-16 · CPU · on-demand · CPU 67% · $0.54/hr
 ```
 
@@ -120,9 +121,9 @@ copy button. Every toast about a box names its hardware after its name: `(8×H10
 `(64 cores CPU)` for a CPU box.
 
 - **Box ready**<br><img src="screenshots/toast-ready-36d5b6eb.png" width="445">
-- **Cheaper box found** (**Request** swaps)<br><img src="screenshots/toast-cheaper-1624ef85.png" width="893">
+- **Cheaper box found** (**Request** swaps)<br><img src="screenshots/toast-cheaper-88ef3419.png" width="893">
 - **Price alert** hit<br><img src="screenshots/toast-price-a40c7160.png" width="613">
-- **Swap started / done**<br><img src="screenshots/toast-swap-9cbc8452.png" width="1014"><br><img src="screenshots/toast-swapped-4d5999da.png" width="773">
+- **Swap started / done**<br><img src="screenshots/toast-swap-ca3d6f25.png" width="1120"><br><img src="screenshots/toast-swapped-4d5999da.png" width="773">
 - **Box gone** (closed, auto-closed, preempted or at its run cap)<br><img src="screenshots/toast-gone-56f03078.png" width="612">
 - **Low utilization**<br><img src="screenshots/toast-alert-1aee3533.png" width="767">
 - **Auto-closing** an idle box<br><img src="screenshots/toast-autoclose-d39ec5a1.png" width="655">

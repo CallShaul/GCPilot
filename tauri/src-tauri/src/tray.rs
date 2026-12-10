@@ -92,6 +92,10 @@ const DIGITS: [&[&[(f64, f64)]]; 12] = [
 struct Chip { side: f64, corner: f64, frame: f64, pins: usize, gap: f64, pin_len: f64, pin_w: f64, die: f64, die_corner: f64 }
 const CHIP: Chip = Chip { side: 7.4, corner: 1.2, frame: 1.3, pins: 3, gap: 2.1, pin_len: 1.9, pin_w: 1.1, die: 2.6, die_corner: 0.4 };
 
+/// The white edge inside the badge's oval, in pt, so the badge shows on a bar of its own colour
+/// (Shaul, 2026-12-10: "blue on blue is barely seen"). The same as swift MeterModel.ring.
+const RING: f64 = 1.0;
+
 /// RGBA pixels of the badge (swift AppDelegate.utilBar): a 24×17 pt oval coloured by `u`
 /// in util_rgb (red idle → green busy; blue only with no boxes at all, gray with boxes but no
 /// reading yet) with the white CHIP on it, and `boxes`, the number billing now, at its bottom-right
@@ -99,7 +103,7 @@ const CHIP: Chip = Chip { side: 7.4, corner: 1.2, frame: 1.3, pins: 3, gap: 2.1,
 /// light one. `placing`, the requests still trying to get a box, sits orange at its bottom-left (none
 /// at 0). A wide canvas moves the oval right to make room for it; a square one draws it in the
 /// band under the oval, left of the count. boxes None = the count is unknown (tray_boxes): a gray
-/// oval, whatever `u`, and "?". 4×4 samples a pixel.
+/// oval, whatever `u`, and "?". A white RING lines the oval's rim. 4×4 samples a pixel.
 pub fn badge_icon(u: Option<f64>, boxes: Option<usize>, cost: Option<&str>, placing: usize, dark: bool, w: u32, h: u32) -> Vec<u8> {
     const WHITE: [f64; 3] = [255.0, 255.0, 255.0];
     const ORANGE: [f64; 3] = [255.0, 149.0, 0.0]; // swift NSColor.systemOrange
@@ -117,7 +121,10 @@ pub fn badge_icon(u: Option<f64>, boxes: Option<usize>, cost: Option<&str>, plac
     let ow = if square { fw - 2.0 } else { (fw - dw - lw - 2.0).min((fh - 2.0) * 24.0 / 17.0) };
     let oh = ow * 17.0 / 24.0;
     let (cx, cy) = if square { (fw / 2.0, fh - 1.0 - oh / 2.0) } else { (lw + (fw - dw - lw) / 2.0, fh / 2.0) };
-    let in_oval = |px: f64, py: f64| ((px - cx) / (ow / 2.0)).powi(2) + ((py - cy) / (oh / 2.0)).powi(2) <= 1.0;
+    // The oval with its rim moved `inset` px in.
+    let in_oval = |px: f64, py: f64, inset: f64| {
+        ((px - cx) / (ow / 2.0 - inset)).powi(2) + ((py - cy) / (oh / 2.0 - inset)).powi(2) <= 1.0
+    };
     // The chip, in pt from the oval's centre (ow px = 24 pt), drawn as swift drawChip strokes it.
     let in_chip = |px: f64, py: f64| {
         let (dx, dy) = ((px - cx) * 24.0 / ow, (py - cy) * 24.0 / ow);
@@ -175,8 +182,8 @@ pub fn badge_icon(u: Option<f64>, boxes: Option<usize>, cost: Option<&str>, plac
                     let (sx, sy) = (x as f64 + (i as f64 + 0.5) / 4.0, fh - (y + 1) as f64 + (j as f64 + 0.5) / 4.0);
                     let c = if in_chip(sx, sy) {
                         WHITE
-                    } else if in_oval(sx, sy) {
-                        fill
+                    } else if in_oval(sx, sy, 0.0) {
+                        if in_oval(sx, sy, RING * ow / 24.0) { fill } else { WHITE } // ow px = 24 pt
                     } else if let Some(ink) = in_digits(sx, sy) {
                         ink
                     } else {
@@ -363,7 +370,7 @@ mod tests {
         };
         let (offline, w) = badge(Some(100.0), None);
         assert_eq!(icon_size(None, None, 0), icon_size(Some(1), None, 0)); // "?" takes one digit's room: the count is unknown
-        assert_eq!((at(&offline, w, 6, 26), at(&offline, w, 6, 10)), (gray, gray)); // unknown count: gray, even with a reading
+        assert_eq!((at(&offline, w, 8, 26), at(&offline, w, 8, 10)), (gray, gray)); // unknown count: gray, even with a reading
         // Rightwards from the centre on the middle row: the die, the fill inside the outline, the
         // outline, the middle right pin.
         let white = [255, 255, 255, 255];
@@ -371,13 +378,18 @@ mod tests {
         assert_eq!((at(&offline, w, 0, 0)[3], at(&offline, w, 49, 35)[3]), (0, 0)); // outside the oval
         // The whole oval takes one colour: blue only with no boxes at all, else the util gradient.
         let (none, w0) = badge(None, Some(0));
-        assert_eq!((at(&none, w0, 6, 26), at(&none, w0, 6, 10)), (blue, blue));
+        assert_eq!((at(&none, w0, 8, 26), at(&none, w0, 8, 10)), (blue, blue));
         for (u, want) in [(0.0, red), (50.0, amber), (100.0, green)] {
             let (px, w) = badge(Some(u), Some(2));
-            assert_eq!((at(&px, w, 6, 26), at(&px, w, 6, 10)), (want, want), "u = {u}");
+            assert_eq!((at(&px, w, 8, 26), at(&px, w, 8, 10)), (want, want), "u = {u}");
+        }
+        // A white edge inside the rim, in every state: the oval's left end and top on its centre lines.
+        for (u, n) in [(Some(100.0), None), (None, Some(0)), (Some(0.0), Some(2)), (None, Some(1))] {
+            let (px, w) = badge(u, n);
+            assert_eq!((at(&px, w, 1, 18), at(&px, w, 25, 1)), (white, white), "u = {u:?}, boxes = {n:?}");
         }
         let (unread, w) = badge(None, Some(1)); // boxes, no reading yet: gray, not blue
-        assert_eq!(at(&unread, w, 6, 26), gray);
+        assert_eq!(at(&unread, w, 8, 26), gray);
         // The count: right of the oval, bottom-aligned, wider for more digits; black on a light bar,
         // white on a dark one. Edge pixels are partly covered, so any alpha counts.
         let ink = |(px, w): (Vec<u8>, u32), rgb: [u8; 3]| -> Vec<(u32, u32)> {
@@ -414,17 +426,17 @@ mod tests {
         let orange = ink((placing.clone(), wp), [255, 149, 0]);
         assert!(!orange.is_empty() && orange.iter().all(|&(x, y)| x < lw && y >= 18), "left of the oval, in the lower half");
         assert!(orange.iter().any(|&(_, y)| y == 35), "on the bottom edge");
-        assert_eq!((at(&placing, wp, lw + 6, 26), at(&placing, wp, lw + 6, 10)), (green, green)); // the oval, moved right
+        assert_eq!((at(&placing, wp, lw + 8, 26), at(&placing, wp, lw + 8, 10)), (green, green)); // the oval, moved right
         let count: Vec<_> = ink((placing, wp), [0, 0, 0]).into_iter().map(|(x, y)| (x - lw, y)).collect();
         assert_eq!(count, one, "the count, unmoved from the right edge");
         let sq = badge_icon(Some(100.0), Some(12), None, 0, false, 32, 32); // Windows' square canvas: the count under the oval
-        assert_eq!(at(&sq, 32, 2, 12), green); // the oval keeps its full width
+        assert_eq!((at(&sq, 32, 1, 12), at(&sq, 32, 3, 12)), (white, green)); // the oval keeps its full width
         assert_eq!(at(&sq, 32, 1, 31)[3], 0); // bottom-left: nothing
         assert!((20..32).any(|x| at(&sq, 32, x, 30)[3] > 0), "the count, bottom-right");
         assert_eq!(badge_icon(Some(100.0), Some(12), Some("87$"), 0, false, 32, 32), sq, "no room for the total: it stays in the hover");
         let sqp = badge_icon(Some(100.0), Some(12), None, 3, false, 32, 32); // the placing count fits the band's left end
         assert!((0..8).any(|x| { let p = at(&sqp, 32, x, 30); p[3] > 0 && p[..3] == [255, 149, 0] }), "orange, bottom-left");
-        assert_eq!(at(&sqp, 32, 2, 12), green); // the oval stays put
+        assert_eq!(at(&sqp, 32, 3, 12), green); // the oval stays put
     }
 
     #[test]
