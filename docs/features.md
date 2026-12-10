@@ -38,7 +38,8 @@ Total <span>$</span>/hr and GPUs; per box uptime, GPU/CPU %, <span>$</span>/hr a
   traffic as activity" (on by default) keeps such a box out of the idle alert.
 - It also shows boxes being created, idle disks and your price alerts.
 - Data transfer: one line shows the paid data transfer of Google's billing month in every scanned
-  project, for example `⇅ Transfer Dec: $110.88 validated + ~$5.55 estimated`.
+  project, for example `⇅ Transfer Dec: $110.88 validated + ~$5.55 estimated`. With no project set,
+  the line does not show.
   - First it estimates: Google's live traffic counters (Cloud Monitoring) times Google's list prices,
     every 10 minutes. It counts traffic to the internet (other clouds, such as Nebius, included)
     from buckets and boxes, and box traffic between regions. An estimate starts with `~`.

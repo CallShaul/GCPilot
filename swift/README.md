@@ -148,7 +148,7 @@ Refresh now · Settings · Exit.
 - **Check for updates** compares `origin/main`'s version with yours; **Update now** pulls, rebuilds
   and relaunches a source install, and opens the download page of a downloaded app.
 - **Keep on top**: float above all Spaces and full-screen apps, or act as a normal window.
-- Resizable width; the height fits the content.
+- Resizable width, saved at every resize step and kept after a restart; the height fits the content.
 
 ---
 

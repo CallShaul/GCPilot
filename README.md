@@ -8,6 +8,11 @@ Nebius costs right now, and can close the idle ones for you.
 [![License: Apache 2.0](https://img.shields.io/github/license/CallShaul/GCPilot)](LICENSE)
 [![GitHub stars](https://img.shields.io/github/stars/CallShaul/GCPilot?style=social)](https://github.com/CallShaul/GCPilot/stargazers)
 
+**Menu-bar / tray icon:** the oval's colour is your boxes' average utilization, and the number is
+the boxes billing now ([every state](docs/features.md#tray-icon)).
+
+<img src="docs/screenshots/menu-bar-icon-ba431464.png" width="768">
+
 <p align="center"><img src="docs/screenshots/widget-a65efbf4.png" width="440"></p>
 
 - **See what every box costs, live:** <span>$</span>/hr, GPU and CPU use, and network traffic, for
@@ -231,11 +236,6 @@ live catalog quotes). The Tauri app looks the same.
 <td valign="top"><b>Create price alert</b><br><img src="docs/screenshots/price-alert.png" width="380"></td>
 </tr>
 </table>
-
-**Menu-bar / tray icon:** the oval's colour is your boxes' average utilization, and the number is
-the boxes billing now ([every state](docs/features.md#tray-icon)).
-
-<img src="docs/screenshots/menu-bar-icon-ba431464.png" width="768">
 
 **Notifications:**
 
