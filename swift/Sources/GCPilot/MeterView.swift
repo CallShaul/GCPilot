@@ -35,10 +35,18 @@ struct MeterView: View {
     private var snap: Snapshot { model.snapshot }
     private var alerting: Bool { !model.alertingBoxes.isEmpty }
     private var warn: Bool { snap.error == nil && alerting }   // border flags util alerts
-    /// The pill reads N PROJECTS FAILED and one is a signed-out Nebius CLI: a click signs in (app.js's
-    /// nebius_sign_in fix).
+    /// The failure is a signed-out Nebius CLI (offline with Nebius alone, or one of N PROJECTS FAILED): a
+    /// click signs in (app.js's nebius_sign_in fix).
     private var nebiusSignIn: Bool {
-        snap.error == nil && !model.stale && snap.projectErrors.contains { $0.contains(Nebius.signInNeeded) }
+        !model.stale && ([snap.error ?? ""] + snap.projectErrors).contains { $0.contains(Nebius.signInNeeded) }
+    }
+
+    /// The failure is GCP's sign-in (offline, or "GCP: …" beside Nebius boxes, GCPClient.live): a click
+    /// runs gcloud auth login. A Nebius project's error never is, whatever its words.
+    private var gcpSignIn: Bool {
+        let gcp = { (e: String) in !e.hasPrefix("Nebius project") && self.isAuthLike(e) }
+        if let err = snap.error { return gcp(err) }
+        return !model.stale && snap.projectErrors.contains { $0.hasPrefix("GCP: ") && gcp($0) }
     }
 
     /// Status pill: no projects (amber) > offline (red) > stale / failed projects / billing-failed
@@ -47,8 +55,9 @@ struct MeterView: View {
         if snap.error == GCPClient.noProjects {
             return ("NO PROJECTS", amber, errorHelp(GCPClient.noProjects))
         }
-        if snap.error != nil {
-            return ("GCP OFFLINE", redC, "Not connected — last poll failed. Check gcloud auth / network.")
+        if let err = snap.error {
+            return ("OFFLINE", redC, "Not connected — last poll failed. Check "
+                    + (err.hasPrefix("Nebius project") ? "the nebius CLI's sign-in" : "gcloud auth") + " / network.")
         }
         // A wedged pass leaves real numbers on screen that are no longer true — say so rather
         // than let the pill keep claiming LIVE.
@@ -77,9 +86,9 @@ struct MeterView: View {
                     + "accrued-spend and leaderboard totals undercount real spend. Grant logging.read "
                     + "(or a broader role).")
         }
-        return ("GCP LIVE", green,
-                "Connected. Instance list from the Compute API; GPU load from Cloud Monitoring. "
-                + "Updates every \(model.refresh)s.")
+        return ("LIVE", green,
+                "Connected. GCP: boxes from the Compute API, GPU load from Cloud Monitoring. Nebius: boxes "
+                + "from the nebius CLI, GPU load over SSH. Updates every \(model.refresh)s.")
     }
 
     var body: some View {
@@ -185,7 +194,7 @@ struct MeterView: View {
                 Circle().fill(statusLine.color).frame(width: 8, height: 8)
                 // Every place that NAMES a re-auth also runs it: a pill that only describes the
                 // fix makes the user retype a command the app can launch.
-                if let err = snap.error, isAuthLike(err) {
+                if gcpSignIn {
                     Button { model.signInToGCP() } label: { Text(statusLine.text) }
                         .buttonStyle(.plain)
                         .font(.system(size: 12, weight: .semibold, design: .monospaced))
@@ -247,7 +256,14 @@ struct MeterView: View {
                         Text("Open Settings →").font(.system(size: 12, weight: .medium, design: .monospaced))
                     }
                     .buttonStyle(.plain).foregroundColor(green).padding(.top, 4)
-                } else if isAuthLike(err) {
+                } else if nebiusSignIn {
+                    Button { model.signInToNebius() } label: {
+                        Text("Sign in to Nebius →").font(.system(size: 12, weight: .medium, design: .monospaced))
+                    }
+                    .buttonStyle(.plain).foregroundColor(green).padding(.top, 4)
+                    .hoverTip("Terminal runs the nebius CLI's sign-in, which opens its page in your browser; "
+                              + "then the meter recovers automatically.")
+                } else if gcpSignIn {
                     Button { model.signInToGCP() } label: {
                         Text("Sign in to GCP →").font(.system(size: 12, weight: .medium, design: .monospaced))
                     }
@@ -627,7 +643,10 @@ struct MeterView: View {
     /// Hover explanation for the error/"$—" state — spells out the SA-key/gcloud auth
     /// requirement and the fix when the failure is auth-related.
     private func errorHelp(_ err: String) -> String {
-        if err == GCPClient.noProjects { return "No GCP projects to scan yet. Add them in Settings › Connection." }
+        if err == GCPClient.noProjects { return "No GCP or Nebius projects to scan yet. Add them in Settings › Connection." }
+        if err.hasPrefix("Nebius project") {
+            return "Last poll failed: \(err)\nCheck your network and that the nebius CLI is signed in."
+        }
         guard isAuthLike(err) else {
             return "Last poll failed: \(err)\nCheck your network and that gcloud is authenticated."
         }

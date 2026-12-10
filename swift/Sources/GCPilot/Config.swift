@@ -481,7 +481,7 @@ enum Settings {
     /// What the accrued history is computed from, as one comparable string: a change to any of these
     /// (a Save, or the other app's write) recomputes the windows now, as Tauri's settings_changed.
     static var historyInputs: String {
-        let keys = ["projectIDs", "priceOverridesSpot", "priceOverridesOnDemand", "useBillingCatalog",
+        let keys = ["projectIDs", "nebiusProjects", "priceOverridesSpot", "priceOverridesOnDemand", "useBillingCatalog",
                     "billingEnabled", "billingTable", "billingProject", "gpuOnly"]
         let v = Dictionary(uniqueKeysWithValues: keys.map { ($0, d.object(forKey: $0) ?? NSNull()) })
         return (try? JSONSerialization.data(withJSONObject: v, options: .sortedKeys)).map { String(decoding: $0, as: UTF8.self) } ?? ""

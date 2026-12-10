@@ -1972,6 +1972,7 @@ fn get_settings(app: AppHandle, state: State<AppState>) -> serde_json::Value {
         "launchAtLogin": autostart_enabled(&app),
         "orgName": s.org_name(),
         "projectIDs": s.raw_str("projectIDs"),
+        "nebiusProjects": s.raw_str("nebiusProjects"),
         "saKeyPath": s.sa_key_path(),
         "useBillingCatalog": s.use_billing_catalog(),
         "billingEnabled": s.billing_enabled(),
@@ -2114,11 +2115,11 @@ fn settings_changed(app: &AppHandle, was: &Settings) {
     }
     // A new filter, watch list or project makes boxes appear/disappear by design: re-baseline the
     // ready/gone tracker (its misses too, tally) so that churn fires no banners.
-    if moved(&[config::NAME_FILTER_KEY, "watchList", "projectIDs", "gpuOnly"]) {
+    if moved(&[config::NAME_FILTER_KEY, "watchList", "projectIDs", "nebiusProjects", "gpuOnly"]) {
         *st.known_boxes.lock().unwrap() = None;
     }
     // What the accrued history is computed from: recompute it now rather than at the 10-min mark.
-    if moved(&[config::NAME_FILTER_KEY, "projectIDs", "priceOverridesSpot", "priceOverridesOnDemand",
+    if moved(&[config::NAME_FILTER_KEY, "projectIDs", "nebiusProjects", "priceOverridesSpot", "priceOverridesOnDemand",
                "useBillingCatalog", "billingEnabled", "billingTable", "billingProject", "gpuOnly"]) {
         st.client.invalidate();
     }

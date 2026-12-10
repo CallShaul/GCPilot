@@ -7,15 +7,16 @@
 - [More provisioning settings](#more-provisioning-settings)
 - [Permissions](#permissions)
 - [Settings file](#settings-file)
-- [Nebius (optional)](#nebius-optional)
+- [Nebius](#nebius)
 
 ## Build from source
 
 Build from source for an Intel Mac, or for one-click updates: a source install's **Update** pulls
-the new version, checks its signature and reinstalls it (see [Updates](features.md#updates)). Both
-apps need the [gcloud CLI](https://cloud.google.com/sdk/docs/install), signed in with
+the new version, checks its signature and reinstalls it (see [Updates](features.md#updates)). For
+GCP, both apps need the [gcloud CLI](https://cloud.google.com/sdk/docs/install), signed in with
 `gcloud auth login`, and its beta component (`gcloud components install beta`) for Add machine's
-availability, preemption and newer-GPU quota columns.
+availability, preemption and newer-GPU quota columns. For Nebius, they need the Nebius CLI
+([Nebius](#nebius)).
 
 **macOS 13 (Ventura) or newer**
 
@@ -164,10 +165,11 @@ there and fill it in.
 - The Slack webhook is a secret, so it is kept in the OS keychain (service `GCPilot`, account
   `slackWebhook`), never in the file.
 
-## Nebius (optional)
+## Nebius
 
-GCPilot can also price, list, create and close spot GPU boxes on Nebius AI Cloud, beside GCP. It is
-off until `nebiusProjects` is set.
+GCPilot prices, lists, creates and closes spot GPU boxes on Nebius AI Cloud, alone or beside GCP.
+With Nebius projects only, it needs no GCP project and no gcloud. It is off until `nebiusProjects`
+is set.
 
 Step by step, for macOS and Windows 11: [Set up GCP and Nebius](../README.md#set-up-gcp-and-nebius).
 In short:
@@ -177,10 +179,12 @@ In short:
    administrator PowerShell, then restart), and run the installer inside WSL:
    `curl -sSL https://artifacts.nebius.cloud/cli/install.sh | bash`. The Windows app runs that CLI
    through WSL (`~/.nebius/bin/nebius`).
-2. Set `nebiusProjects` in the settings file (the Settings window has no field for it yet): one
-   `region=project-id` entry per Nebius region, comma or space separated, e.g.
-   `"eu-north1=project-e00example, us-central1=project-e00example2"`.
-3. Sign in: click the status pill when its hover shows `Nebius sign-in needed`. The Tauri app opens
+2. In Settings › Connection, under **Nebius connection**, type one `region=project-id` entry per
+   Nebius region, comma or space separated, e.g.
+   `eu-north1=project-e00example, us-central1=project-e00example2`. The settings file keeps it as
+   `nebiusProjects`.
+3. Sign in: click the status pill when its hover shows `Nebius sign-in needed` (with Nebius alone,
+   also **Sign in to Nebius →** under it). The Tauri app opens
    Nebius's sign-in page in your browser. The Mac app opens Terminal to run `nebius iam whoami`,
    which opens that page. Both apps make a Nebius profile first when there is none.
 
@@ -192,8 +196,9 @@ How it works:
   refresh. The Windows path through WSL has not run on a Windows machine yet.
 - **Sign-in:** GCPilot runs the Nebius CLI as it runs gcloud, with `--no-browser`. A Nebius access
   token lasts 12 hours (Nebius docs). When the CLI needs a new sign-in, the status pill reads
-  `N PROJECT(S) FAILED`, its hover names the Nebius project with `Nebius sign-in needed`, and a
-  click on the pill signs in (the Mac app through Terminal). On Windows, the browser hands the
+  `OFFLINE` with Nebius alone, or `N PROJECT(S) FAILED` beside GCP. Its hover names the Nebius
+  project with `Nebius sign-in needed`, and a click on the pill signs in (the Mac app through
+  Terminal). On Windows, the browser hands the
   sign-in back to the CLI on `127.0.0.1`, which reaches it inside WSL through WSL's localhost
   forwarding (on by default in WSL 2).
 - **Projects and permissions:** a Nebius project lives in one region. A member of the tenant's

@@ -42,7 +42,7 @@ On an Intel Mac, or for updates in one click, [build from source](docs/setup.md#
 ## Set up GCP and Nebius
 
 GCPilot reaches each cloud through that cloud's own command-line tool: the gcloud CLI for GCP, and
-the Nebius CLI for Nebius (optional). Click a heading to open its steps.
+the Nebius CLI for Nebius. Set up either cloud, or both. Click a heading to open its steps.
 
 <details>
 <summary><b>GCP on macOS</b></summary>
@@ -111,10 +111,10 @@ notification area (Windows 11 can hide it under the **^** arrow), then **Setting
 </details>
 
 <details>
-<summary><b>Nebius on macOS (optional)</b></summary>
+<summary><b>Nebius on macOS</b></summary>
 
-With your Nebius projects set, GCPilot lists, prices, creates and closes Nebius spot GPU boxes
-beside your GCP boxes. Set up GCP first: step 3 edits the settings file that GCP's setup saved.
+With your Nebius projects set, GCPilot lists, prices, creates and closes Nebius spot GPU boxes. It
+needs no GCP project and no gcloud: set up Nebius alone, or beside GCP.
 
 1. Install the Nebius CLI:
 
@@ -133,28 +133,19 @@ beside your GCP boxes. Set up GCP first: step 3 edits the settings file that GCP
    projects, and copy the ID (`project-e00…`) of each project you use. A project is in one region:
    Nebius names its default projects `default-project-<region>`, for example
    `default-project-eu-north1`.
-3. Add the projects to the settings file (the Settings window has no Nebius field yet). In
-   Terminal:
-
-   ```bash
-   nano ~/.config/gcpilot/gcpilot-settings.json
-   ```
-
-   Below the first line (`{`), add this line, with one `region=project-id` entry per project,
-   separated by commas. If the file already has a `nebiusProjects` line, put the entries between
-   its quotes instead.
-
-   ```text
-   "nebiusProjects": "eu-north1=project-e00example, us-central1=project-u00example",
-   ```
-
-   Save with Ctrl+O and Enter, then quit with Ctrl+X. GCPilot reads the file again by itself.
-4. Sign in. The status pill now reads `1 PROJECT FAILED` (one for each Nebius project), and its
-   hover says `Nebius sign-in needed`. Click the pill: Terminal runs `nebius iam whoami`, which
-   opens Nebius's sign-in page in your browser. The first time, macOS can ask you to let GCPilot
-   control Terminal. When the CLI has no profile yet, GCPilot makes one first. A sign-in lasts 12
-   hours, then the pill asks again.
-5. To create Nebius boxes, you need:
+3. Open GCPilot. Its first launch opens Settings: type your identifier, the user part of your box
+   names (`alice` for `alice-h100-1g-train`). Leave it empty to see every box. Later, open Settings
+   from GCPilot's menu-bar icon, then **Settings…**.
+4. Click the **Connection** tab. Under **Nebius connection**, type one `region=project-id` entry per
+   project, separated by commas (`eu-north1=project-e00example, us-central1=project-u00example`).
+   Click **Save**.
+5. Sign in. Until the CLI is signed in, the status pill reads `OFFLINE` with Nebius alone, or
+   `1 PROJECT FAILED` (one for each Nebius project) beside GCP. Its hover says
+   `Nebius sign-in needed`. Click the pill, or **Sign in to Nebius →** under it: Terminal runs
+   `nebius iam whoami`, which opens Nebius's sign-in page in your browser. The first time, macOS can
+   ask you to let GCPilot control Terminal. When the CLI has no profile yet, GCPilot makes one first.
+   A sign-in lasts 12 hours, then the pill asks again.
+6. To create Nebius boxes, you need:
    - a Nebius group that can create instances, such as editors or admins (viewers can only list
      and price);
    - an SSH key in `~/.ssh`. To make one: `ssh-keygen -t ed25519`.
@@ -164,12 +155,12 @@ beside your GCP boxes. Set up GCP first: step 3 edits the settings file that GCP
 </details>
 
 <details>
-<summary><b>Nebius on Windows 11 (optional)</b></summary>
+<summary><b>Nebius on Windows 11</b></summary>
 
-With your Nebius projects set, GCPilot lists, prices, creates and closes Nebius spot GPU boxes
-beside your GCP boxes. Nebius has no Windows CLI, so GCPilot runs its Linux CLI in WSL (Windows
-Subsystem for Linux). Set up GCP first: step 4 edits the settings file that GCP's setup saved.
-These steps have not run on a Windows machine yet: if a step fails, please open an issue.
+With your Nebius projects set, GCPilot lists, prices, creates and closes Nebius spot GPU boxes. It
+needs no GCP project and no gcloud: set up Nebius alone, or beside GCP. Nebius has no Windows CLI,
+so GCPilot runs its Linux CLI in WSL (Windows Subsystem for Linux). These steps have not run on a
+Windows machine yet: if a step fails, please open an issue.
 
 1. Install WSL. Open PowerShell with **Run as administrator**, then:
 
@@ -190,27 +181,18 @@ These steps have not run on a Windows machine yet: if a step fails, please open 
    projects, and copy the ID (`project-e00…`) of each project you use. A project is in one region:
    Nebius names its default projects `default-project-<region>`, for example
    `default-project-eu-north1`.
-4. Add the projects to the settings file (the Settings window has no Nebius field yet). Press
-   Win+R, type this line, and press Enter:
-
-   ```text
-   notepad %APPDATA%\GCPilot\gcpilot-settings.json
-   ```
-
-   Below the first line (`{`), add this line, with one `region=project-id` entry per project,
-   separated by commas. If the file already has a `nebiusProjects` line, put the entries between
-   its quotes instead. Then save.
-
-   ```text
-   "nebiusProjects": "eu-north1=project-e00example, us-central1=project-u00example",
-   ```
-
-   GCPilot reads the file again by itself.
-5. Sign in. The status pill now reads `1 PROJECT FAILED` (one for each Nebius project), and its
-   hover says `Nebius sign-in needed`. Click the pill: GCPilot opens Nebius's sign-in page in your
-   browser. When the CLI has no profile yet, GCPilot makes one first. A sign-in lasts 12 hours,
-   then the pill asks again.
-6. To create Nebius boxes, you need:
+4. Open GCPilot. Its first launch opens Settings: type your identifier, the user part of your box
+   names (`alice` for `alice-h100-1g-train`). Leave it empty to see every box. Later, open Settings
+   from GCPilot's icon in the taskbar's notification area, then **Settings…**.
+5. Click the **Connection** tab. Under **Nebius connection**, type one `region=project-id` entry per
+   project, separated by commas (`eu-north1=project-e00example, us-central1=project-u00example`).
+   Click **Save**.
+6. Sign in. Until the CLI is signed in, the status pill reads `OFFLINE` with Nebius alone, or
+   `1 PROJECT FAILED` (one for each Nebius project) beside GCP. Its hover says
+   `Nebius sign-in needed`. Click the pill, or **Sign in to Nebius →** under it: GCPilot opens
+   Nebius's sign-in page in your browser. When the CLI has no profile yet, GCPilot makes one first.
+   A sign-in lasts 12 hours, then the pill asks again.
+7. To create Nebius boxes, you need:
    - a Nebius group that can create instances, such as editors or admins (viewers can only list
      and price);
    - an SSH key in `C:\Users\<you>\.ssh`. To make one, in PowerShell: `ssh-keygen -t ed25519`.

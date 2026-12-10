@@ -137,12 +137,21 @@ actor GCPClient {
     /// Fast pass, with a one-shot auth retry: a cached token that GCP later rejects (401/403
     /// — e.g. the gcloud session expired) is dropped and refetched. That auto-recovers once
     /// the user reauths, and turns a raw "HTTP 401" into gcloudToken()'s clear reauth message.
+    /// GCP down never hides the Nebius boxes, as a Nebius project that fails never hides GCP's: they
+    /// show, with "GCP: <reason>" as a project error.
     func live(nameFilter: String, progress: @Sendable (String) -> Void) async throws -> Snapshot {
-        do { return try await liveOnce(nameFilter: nameFilter, progress: progress) }
+        do { return try await liveOnce(nameFilter: nameFilter, gcp: true, progress: progress) }
         catch {
-            guard isAuthError(error) else { throw error }
-            cachedToken = nil
-            return try await liveOnce(nameFilter: nameFilter, progress: progress)
+            var failure = error
+            if isAuthError(error) {
+                cachedToken = nil
+                do { return try await liveOnce(nameFilter: nameFilter, gcp: true, progress: progress) }
+                catch { failure = error }
+            }
+            guard !Settings.projectIDs.isEmpty, !Settings.nebiusProjects.isEmpty,
+                  var snap = try? await liveOnce(nameFilter: nameFilter, gcp: false, progress: progress) else { throw failure }
+            snap.projectErrors.insert("GCP: \(failure.localizedDescription)", at: 0)
+            return snap
         }
     }
 
@@ -168,12 +177,18 @@ actor GCPClient {
         return (ok, errors)
     }
 
-    /// Live meter data (boxes, rate, GPU utilization). Reports each phase via `progress`.
-    private func liveOnce(nameFilter: String, progress: @Sendable (String) -> Void) async throws -> Snapshot {
-        guard !Settings.projectIDs.isEmpty else { throw AppError(Self.noProjects) }   // else a silent $0 "GCP LIVE"
-        progress("authenticating…")
-        let token = try await accessToken()
-        await refreshBilling(token: token)
+    /// Live meter data (boxes, rate, GPU utilization). Reports each phase via `progress`. `gcp` false
+    /// reads Nebius alone (live(): GCP is down).
+    private func liveOnce(nameFilter: String, gcp: Bool, progress: @Sendable (String) -> Void) async throws -> Snapshot {
+        let projects = gcp ? Settings.projectIDs : [], nebius = Settings.nebiusProjects
+        guard !projects.isEmpty || !nebius.isEmpty else { throw AppError(Self.noProjects) }   // else a silent $0 "LIVE"
+        // Nebius alone needs no GCP sign-in: with no GCP project, no GCP read below asks anything.
+        var token = ""
+        if !projects.isEmpty {
+            progress("authenticating…")
+            token = try await accessToken()
+            await refreshBilling(token: token)
+        }
         let catalog = await priceCatalog()
         // A substring, so the identifier works wherever it appears in a box name and needs no
         // separators; the model keeps it in GCE name characters (gceChars), as GCE names are.
@@ -181,7 +196,7 @@ actor GCPClient {
         lastPrefix = prefix
         var all: [Box] = []                          // every running GPU box (for the leaderboard)
         var listed: [(String, Result<[Data], Error>)] = []
-        for project in Settings.projectIDs {
+        for project in projects {
             progress("listing instances — \(project)…")
             do { listed.append((project, .success(try await list(project: project, token: token)))) }
             catch { listed.append((project, .failure(error))) }
@@ -190,12 +205,14 @@ actor GCPClient {
         var projectErrors = listErrors
         for (project, pages) in ok { for data in pages { Self.collect(data, project: project, into: &all) } }
         all = Self.dedupe(all)
-        let nebius = Settings.nebiusProjects
+        var nebiusAnswered = false
         for (region, p) in nebius {
             progress("listing instances — Nebius \(p)…")
-            do { all += try await Nebius.list(project: p, region: region) }
+            do { all += try await Nebius.list(project: p, region: region); nebiusAnswered = true }
             catch { projectErrors.append("Nebius project \(p): \(error.localizedDescription)") }
         }
+        // No project of either cloud answered: offline, as mergeProjects is for GCP's, never a $0 LIVE.
+        if ok.isEmpty, !nebiusAnswered, let first = projectErrors.first { throw AppError(first) }
         if !nebius.isEmpty { _ = await Nebius.spotPrices() }   // rate() reads them for the Nebius rows
         // Every running box, before gpuOnly: a CPU box missing here would read as stopped, its disk as
         // idle and its audit history as billing until now.
@@ -228,12 +245,17 @@ actor GCPClient {
     /// Slow pass — accrued cost per window from a year of audit-log history + current
     /// uptime, and this month's data transfer. Run after live() so the widget shows immediately.
     func windows() async throws -> Windows {
-        let token = try await accessToken()
-        await refreshBilling(token: token)
+        let projects = Settings.projectIDs
+        // Nebius alone: no GCP sign-in, and no audit, transfer or billing read (each lists no project).
+        var token = ""
+        if !projects.isEmpty {
+            token = try await accessToken()
+            await refreshBilling(token: token)
+        }
         let catalog = await priceCatalog()
         let now = Date()
         // Every box's history (the leaderboard is org-wide); windowedCost keeps yours for the windows.
-        let audit = await Audit.events(projects: Settings.projectIDs,
+        let audit = await Audit.events(projects: projects,
                                        since: now.addingTimeInterval(-365 * 24 * 3600), token: token)
         // Any logs-denied project may hold a box of yours that ran and was deleted: no running box shows it.
         let incomplete = !audit.deniedProjects.isEmpty
@@ -247,16 +269,16 @@ actor GCPClient {
             w.costIncomplete = incomplete
             return w
         }
-        let moved = await Transfer.month(projects: Settings.projectIDs, token: token,
+        let moved = await Transfer.month(projects: projects, token: token,
                                          prices: { await self.refreshTransferPrices(token: token) })
         var auditW = reconstruct(priced: true)
         auditW.transfer = moved
-        guard Settings.billingEnabled else { return auditW }
+        guard Settings.billingEnabled, !projects.isEmpty else { return auditW }
 
         // Billing-exact path (Cloud Billing export to BigQuery) — override the grid/board
         // money with exact figures, but keep the audit intervals for the plot.
         if var w = await Billing.windows(table: Settings.billingTable, project: Settings.billingProject,
-                                         projects: Settings.projectIDs, prefix: lastPrefix, token: token) {
+                                         projects: projects, prefix: lastPrefix, token: token) {
             w.costIntervals = auditW.costIntervals
             w.costIncomplete = incomplete
             w.transfer = moved

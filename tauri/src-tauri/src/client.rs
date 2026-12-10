@@ -191,19 +191,26 @@ impl Client {
 
     /// One live pass. Returns (snapshot, every running box) — the windows pass needs them all, gpuOnly
     /// or not. Reports each phase via `progress` (the connecting screen shows it, as MeterModel.status).
-    async fn live_once(&self, s: &Settings, progress: &Progress<'_>) -> Result<(Snapshot, Vec<GceBox>)> {
-        if s.project_ids().is_empty() {
-            return Err(AppError(NO_PROJECTS.into())); // else a silent $0 "GCP LIVE"
+    /// `gcp` false reads Nebius alone (live(): GCP is down).
+    async fn live_once(&self, s: &Settings, gcp: bool, progress: &Progress<'_>) -> Result<(Snapshot, Vec<GceBox>)> {
+        let projects = if gcp { s.project_ids() } else { Vec::new() };
+        let nebius = s.nebius_projects();
+        if projects.is_empty() && nebius.is_empty() {
+            return Err(AppError(NO_PROJECTS.into())); // else a silent $0 "LIVE"
         }
-        progress("authenticating…");
-        let token = self.auth.access_token(&s.sa_key_path()).await?;
-        let billing = self.refresh_billing(s, &token).await;
+        // Nebius alone needs no GCP sign-in: with no GCP project, no GCP read below asks anything.
+        let token = if projects.is_empty() {
+            String::new()
+        } else {
+            progress("authenticating…");
+            self.auth.access_token(&s.sa_key_path()).await?
+        };
+        let billing = if projects.is_empty() { None } else { self.refresh_billing(s, &token).await };
         let catalog = self.refresh_catalog().await;
         let cat = catalog.as_deref();
         let bill = billing.as_deref();
 
         let prefix = s.name_filter();
-        let projects = s.project_ids();
 
         let mut listed = Vec::new();
         for p in &projects {
@@ -211,13 +218,20 @@ impl Client {
             listed.push((p.clone(), gcp::list_instances(&token, p).await));
         }
         let (mut all, answered, mut project_errors) = merge_projects(listed)?;
-        let nebius = s.nebius_projects();
+        let mut nebius_answered = false;
         for (region, p) in &nebius {
             progress(&format!("listing instances — Nebius {p}…"));
             match crate::nebius::list(p, region).await {
-                Ok(b) => all.extend(b),
+                Ok(b) => {
+                    nebius_answered = true;
+                    all.extend(b);
+                }
                 Err(e) => project_errors.push(format!("Nebius project {p}: {e}")),
             }
+        }
+        // No project of either cloud answered: offline, as merge_projects is for GCP's, never a $0 LIVE.
+        if let (true, false, Some(e)) = (answered.is_empty(), nebius_answered, project_errors.first()) {
+            return Err(AppError(e.clone()));
         }
         if !nebius.is_empty() {
             crate::nebius::spot_prices().await; // price() reads them for the Nebius rows
@@ -284,28 +298,35 @@ impl Client {
         Ok((snap, running))
     }
 
-    /// live() = live_once + one-shot auth retry on HTTP 401/403.
+    /// live() = live_once + one-shot auth retry on HTTP 401/403. GCP down never hides the Nebius boxes,
+    /// as a Nebius project that fails never hides GCP's: they show, with "GCP: <reason>" as a project error.
     async fn live(&self, s: &Settings, progress: &Progress<'_>) -> Result<(Snapshot, Vec<GceBox>)> {
-        match self.live_once(s, progress).await {
-            Ok(v) => Ok(v),
-            Err(e) if is_auth_error(&e.0) => {
-                self.auth.clear();
-                self.live_once(s, progress).await
+        let mut r = self.live_once(s, true, progress).await;
+        if matches!(&r, Err(e) if is_auth_error(&e.0)) {
+            self.auth.clear();
+            r = self.live_once(s, true, progress).await;
+        }
+        match r {
+            Err(e) if !s.project_ids().is_empty() && !s.nebius_projects().is_empty() => {
+                let Ok((mut snap, running)) = self.live_once(s, false, progress).await else { return Err(e) };
+                snap.project_errors.insert(0, format!("GCP: {}", e.0));
+                Ok((snap, running))
             }
-            Err(e) => Err(e),
+            r => r,
         }
     }
 
     /// Slow pass: accrued windows reconstructed from audit logs over the running set, or
     /// billing-exact from the BigQuery billing export when billingEnabled (GCPClient.windows).
     async fn windows(&self, s: &Settings, all: &[GceBox]) -> Result<WindowsData> {
-        let token = self.auth.access_token(&s.sa_key_path()).await?;
-        let billing = self.refresh_billing(s, &token).await;
+        let projects = s.project_ids();
+        // Nebius alone: no GCP sign-in, and no audit, transfer or billing read (each lists no project).
+        let token = if projects.is_empty() { String::new() } else { self.auth.access_token(&s.sa_key_path()).await? };
+        let billing = if projects.is_empty() { None } else { self.refresh_billing(s, &token).await };
         let catalog = self.refresh_catalog().await;
         let cat = catalog.as_deref();
         let bill = billing.as_deref();
 
-        let projects = s.project_ids();
         let since = chrono::Utc::now().timestamp() - YEAR_SECS;
         let (events, denied) = gcp::audit_events(&token, &projects, since).await;
 
@@ -316,7 +337,7 @@ impl Client {
         let gpu_only = s.flag("gpuOnly", false);
         let moved = transfer::month(s, &token, self.refresh_transfer_prices(s, &token)).await;
         let mut audit = windows::windowed_cost(&events, all, &prefix, true, gpu_only, &denied, &rate);
-        if !s.billing_enabled() {
+        if !s.billing_enabled() || projects.is_empty() {
             audit.transfer = moved;
             return Ok(audit);
         }

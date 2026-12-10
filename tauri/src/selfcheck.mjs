@@ -70,4 +70,13 @@ assert.ok(unchecked.tip.includes("Counters not read in p"));
 const pill = (pe) => widget.statusLine({ projectErrors: pe, rows: [] });
 assert.equal(pill(["Nebius project p-1: Nebius sign-in needed — click the status pill to sign in"]).fix, "nebius_sign_in");
 assert.equal(pill(["project q: HTTP 403"]).fix, null, "another failure offers no sign-in");
+// Nebius alone, signed out: offline, and the click signs in to Nebius, never gcloud (client.rs live_once).
+const down = (error) => widget.statusLine({ error, rows: [] });
+assert.deepEqual([down("Nebius project p-1: Nebius sign-in needed — click the status pill to sign in")].map((l) => [l.text, l.fix]), [["OFFLINE", "nebius_sign_in"]]);
+assert.equal(down("Nebius project p-1: permission denied").fix, null, "a Nebius error is never a gcloud sign-in");
+assert.equal(down("gcloud: Reauthentication failed").fix, "sign_in");
+// GCP down beside Nebius boxes (client.rs live): its sign-in is still one click away.
+assert.equal(pill(["GCP: project a: HTTP 401: token expired"]).fix, "sign_in");
+assert.equal(widget.statusLine({ rows: [] }).text, "LIVE", "a live pill names no one cloud");
+assert.ok(down("no projects set — Settings › Connection").help.includes("GCP or Nebius"));
 console.log("frontend selfcheck passed");

@@ -37,8 +37,9 @@ Other ways to run, from this folder:
 ## The widget
 
 - **Burn rate** (`$X/hr`, the sum of every counted box's rate) and **GPU count**.
-- **Status pill**: `GCP LIVE` · `GCP OFFLINE` (the last poll failed) · `STALE` (a poll has not come
-  back) · `N PROJECTS FAILED` (the other projects are still shown) · `BILLING FAILED` (the BigQuery
+- **Status pill**: `LIVE` · `OFFLINE` (no project of either cloud answered) · `STALE` (a poll has not
+  come back) · `N PROJECTS FAILED` (the other projects are still shown; all of GCP down beside Nebius
+  is one, `GCP: <reason>`) · `BILLING FAILED` (the BigQuery
   query failed, so the windows show GPU-hours) · `COST PARTIAL` (audit logs denied for a project) ·
   `NO PROJECTS`.
 - **Rows**: name · uptime · GPU or CPU % · $/hr (`?/hr` when nothing prices it). `✎` marks a box

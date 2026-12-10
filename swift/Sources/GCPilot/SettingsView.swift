@@ -33,6 +33,7 @@ struct SettingsView: View {
     // GCP connection + billing + manual pricing
     @State private var org = ""
     @State private var projects = ""
+    @State private var nebius = ""
     @State private var updateFound: String? = nil   // version the last check found, if newer
     @State private var saKey = ""
     @State private var billingOn = false
@@ -309,13 +310,20 @@ struct SettingsView: View {
                         }
                     } else {
                         section("GCP connection",
-                                "Organization name (shown by the title) and projects to scan (comma-separated). "
+                                "Organization name (shown by the title) and GCP projects to scan (comma-separated). "
                                 + "A service-account key in the login keychain (service \"GCPilot\", account "
                                 + "\"saKey\") is used first, else the JSON key file below; with neither, your "
                                 + "gcloud login.") {
                             TextField("organization name", text: $org).textFieldStyle(.roundedBorder)
                             TextField("project-a, project-b", text: $projects).textFieldStyle(.roundedBorder)
                             TextField("/path/to/service-account.json  (optional)", text: $saKey)
+                                .textFieldStyle(.roundedBorder)
+                        }
+                        Divider()
+                        section("Nebius connection",
+                                "Nebius projects to scan: one region=project-id per region (comma-separated). "
+                                + "Uses your nebius CLI sign-in. Set GCP projects, Nebius projects or both.") {
+                            TextField("eu-north1=project-e00…, us-central1=project-e00…", text: $nebius)
                                 .textFieldStyle(.roundedBorder)
                         }
                         Divider()
@@ -420,11 +428,12 @@ struct SettingsView: View {
         leaderOn = model.leaderboardOn; leaderN = model.leaderboardN
         leaderPeriod = model.leaderPeriod; notifyOn = model.notifyOn
         sshProbe = Settings.sshProbe; gpuOnly = Settings.gpuOnly
-        if Settings.projectIDs.isEmpty { connectionTab = true }   // the one required field lives there
+        if Settings.projectIDs.isEmpty && Settings.nebiusProjects.isEmpty { connectionTab = true }   // a project to scan is required there
         launchLogin = LoginItem.enabled
         slack = Keychain.get("slackWebhook") ?? ""
         org = Settings.orgName
         projects = SettingsFile.shared.string(forKey: "projectIDs") ?? ""
+        nebius = SettingsFile.shared.string(forKey: "nebiusProjects") ?? ""
         saKey = Settings.saKeyPath
         billingOn = Settings.billingEnabled; billingTable = Settings.billingTable
         billingProject = SettingsFile.shared.string(forKey: "billingProject") ?? ""
@@ -452,7 +461,7 @@ struct SettingsView: View {
          "autoCloseThreshold": autoThreshold, "autoCloseDurationMin": autoDuration, "accruedSpendOn": accruedOn,
          "leaderboardOn": leaderOn, "leaderboardN": leaderN, "leaderPeriod": leaderPeriod.rawValue,
          "notifyOn": notifyOn, "sshProbe": sshProbe, "gpuOnly": gpuOnly, "slackWebhook": slack,
-         "orgName": org, "projectIDs": projects, "saKeyPath": saKey, "billingEnabled": billingOn,
+         "orgName": org, "projectIDs": projects, "nebiusProjects": nebius, "saKeyPath": saKey, "billingEnabled": billingOn,
          "billingTable": billingTable, "billingProject": billingProject, "useBillingCatalog": useBilling,
          "priceOverridesSpot": pricesSpot, "priceOverridesOnDemand": pricesOnDemand,
          "provisionProject": provProject, "provisionServiceAccount": provSA, "provisionImage": provImage,

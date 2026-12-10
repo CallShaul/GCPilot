@@ -180,7 +180,8 @@ async function load() {
 
   $("orgName").value = s.orgName || "";
   $("projectIDs").value = s.projectIDs || "";
-  if (!/[^,;\s]/.test(s.projectIDs || "")) $("tab-seg").querySelector('[data-tab="connection"]').click(); // the one required field lives there
+  $("nebiusProjects").value = s.nebiusProjects || "";
+  if (!/[^,;\s]/.test((s.projectIDs || "") + (s.nebiusProjects || ""))) $("tab-seg").querySelector('[data-tab="connection"]').click(); // a project to scan is required there
   $("saKeyPath").value = s.saKeyPath || "";
   $("billingEnabled").checked = !!s.billingEnabled;
   $("billingTable").value = s.billingTable || "";
@@ -247,6 +248,7 @@ function form() {
     launchAtLogin: $("launchAtLogin").checked,
     orgName: $("orgName").value,
     projectIDs: $("projectIDs").value,
+    nebiusProjects: $("nebiusProjects").value,
     saKeyPath: $("saKeyPath").value,
     billingEnabled: $("billingEnabled").checked,
     billingTable: $("billingTable").value,

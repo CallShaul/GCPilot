@@ -322,7 +322,7 @@
           <div class="section">
             <div class="sec-title">GCP connection</div>
             <div class="sec-desc">
-              Organization name (shown by the title) and projects to scan
+              Organization name (shown by the title) and GCP projects to scan
               (comma-separated). A service-account key in the OS keychain (service
               "GCPilot", account "saKey") is used first, else the JSON key file below;
               with neither, your gcloud login.
@@ -331,6 +331,17 @@
               <input id="orgName" class="input" type="text" placeholder="organization name" autocomplete="off" spellcheck="false" />
               <input id="projectIDs" class="input" type="text" placeholder="project-a, project-b" autocomplete="off" spellcheck="false" />
               <input id="saKeyPath" class="input" type="text" placeholder="/path/to/service-account.json  (optional)" autocomplete="off" spellcheck="false" />
+            </div>
+          </div>
+
+          <div class="section">
+            <div class="sec-title">Nebius connection</div>
+            <div class="sec-desc">
+              Nebius projects to scan: one region=project-id per region (comma-separated).
+              Uses your nebius CLI sign-in. Set GCP projects, Nebius projects or both.
+            </div>
+            <div class="stack">
+              <input id="nebiusProjects" class="input" type="text" placeholder="eu-north1=project-e00…, us-central1=project-e00…" autocomplete="off" spellcheck="false" />
             </div>
           </div>
 

@@ -436,7 +436,7 @@ final class MeterModel: ObservableObject {
         }
         _ = update(\.watchList, Settings.watchList)
         // A new project or watch list makes boxes appear/disappear by design: no ready / gone banners.
-        if update(\.boxScope, Settings.projectIDs + ["\u{0}"] + Settings.watchList + ["\(Settings.gpuOnly)"]), started {
+        if update(\.boxScope, Settings.projectIDs + Settings.nebiusProjects.map { "\($0.region)=\($0.project)" } + ["\u{0}"] + Settings.watchList + ["\(Settings.gpuOnly)"]), started {
             knownBoxes = nil; misses = [:]
         }
         if update(\.historyInputs, Settings.historyInputs), started { winCache = nil; winAt = nil; winGen += 1 }

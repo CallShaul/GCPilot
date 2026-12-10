@@ -89,30 +89,41 @@ function utilCell(label, v) {
 
 // ---------- status line ----------
 function statusLine(s) {
-  if (noProjects(s)) return { text: "NO PROJECTS", color: "var(--amber)", help: "No GCP projects to scan yet. Add them in Settings › Connection." };
-  if (s.error) return { text: "GCP OFFLINE", color: "var(--red)", fix: isAuthLike(s.error) ? "sign_in" : null, fixTip: "Click to run gcloud auth login.", help: errorHelp(s.error) };
+  if (noProjects(s)) return { text: "NO PROJECTS", color: "var(--amber)", help: "No GCP or Nebius projects to scan yet. Add them in Settings › Connection." };
+  if (s.error) return { text: "OFFLINE", color: "var(--red)", ...signInFix(s), help: errorHelp(s.error) };
   // A wedged pass leaves real numbers on screen that are no longer true — say so rather than let
   // the pill keep claiming LIVE (lib.rs POLL_DEADLINE).
   if (s.stale) return { text: "STALE", color: "var(--amber)", help: "A refresh has not come back for over 150s, so these numbers are older than one poll — the machine type, IP and rate may all belong to a box that is gone. Retrying every " + boot.refresh + "s." };
   const pe = s.projectErrors || [];
   if (pe.length) {
-    // A signed-out Nebius CLI: the pill runs its sign-in (nebius.rs SIGN_IN_NEEDED).
-    const nebius = pe.some((e) => e.includes("Nebius sign-in needed"));
-    return { text: pe.length + (pe.length > 1 ? " PROJECTS" : " PROJECT") + " FAILED", color: "var(--amber)", fix: nebius ? "nebius_sign_in" : null,
-             fixTip: "Click to sign in to Nebius: its sign-in page opens in your browser.", help: pe.join("\n") + "\n\nBoxes from the other projects are shown." };
+    return { text: pe.length + (pe.length > 1 ? " PROJECTS" : " PROJECT") + " FAILED", color: "var(--amber)", ...signInFix(s),
+             help: pe.join("\n") + "\n\nBoxes from the other projects are shown." };
   }
   if (s.billingFailed) return { text: "BILLING FAILED", color: "var(--amber)", help: "Your required BigQuery billing export query failed, so accrued windows show GPU-hours of usage instead of dollars. Check the billing table / permissions in Settings." };
   // Only warn about undercounted accrued spend if the user is actually showing it (accrued-spend
   // grid / leaderboard are opt-in, off by default).
   if (s.costIncomplete && (boot.accruedSpendOn || boot.leaderboardOn)) return { text: "COST PARTIAL", color: "var(--amber)", help: "Cloud Logging access was denied for a project holding your boxes (or its audit history ran past the 10,000-entry read cap), so torn-down boxes are missing — the accrued-spend and leaderboard totals undercount real spend. Grant logging.read (or a broader role)." };
-  return { text: "GCP LIVE", color: "var(--green)", help: "Connected. Instance list from the Compute API; GPU load from Cloud Monitoring. Updates every " + boot.refresh + "s." };
+  return { text: "LIVE", color: "var(--green)", help: "Connected. GCP: boxes from the Compute API, GPU load from Cloud Monitoring. Nebius: boxes from the nebius CLI, GPU load over SSH. Updates every " + boot.refresh + "s." };
 }
 function noProjects(s) { return (s.error || "").startsWith("no projects set"); }   // client.rs NO_PROJECTS
+// The sign-in a click runs: Nebius's for a signed-out CLI (nebius.rs SIGN_IN_NEEDED: offline with Nebius
+// alone, or one failed project), gcloud's for GCP's (offline, or "GCP: …" beside Nebius boxes, client.rs
+// live). A Nebius project's error is never GCP's, whatever its words.
+function signInFix(s) {
+  const pe = s.projectErrors || [];
+  if ([s.error || "", ...pe].some((e) => e.includes("Nebius sign-in needed"))) {
+    return { fix: "nebius_sign_in", fixTip: "Click to sign in to Nebius: its sign-in page opens in your browser." };
+  }
+  const gcp = (e) => !e.startsWith("Nebius project") && isAuthLike(e);
+  if (s.error ? gcp(s.error) : pe.some((e) => e.startsWith("GCP: ") && gcp(e))) return { fix: "sign_in", fixTip: "Click to run gcloud auth login." };
+  return { fix: null };
+}
 function isAuthLike(err) {
   const e = (err || "").toLowerCase();
   return ["gcloud", "sa key", "auth", "token", "401", "403", "unauthenticated", "permission"].some((k) => e.includes(k));
 }
 function errorHelp(err) {
+  if ((err || "").startsWith("Nebius project")) return "Last poll failed: " + err + "\nCheck your network and that the nebius CLI is signed in.";
   if (!isAuthLike(err)) return "Last poll failed: " + err + "\nCheck your network and that gcloud is authenticated.";
   return "SA-key / auth error — what's missing\n\nGCPilot needs GCP access. It tries a service-account key, then the gcloud CLI — this error means neither worked.\n\nFix (do ONE):\n• Install Google Cloud SDK, then run:  gcloud auth login\n• Or store a service-account key in the OS keychain, or set its path in Settings › Connection.\n\nCheck:  which gcloud   and   gcloud auth list";
 }
@@ -152,9 +163,12 @@ function render() {
 
 function errorBody(s) {
   const tip = esc(noProjects(s) ? statusLine(s).help : errorHelp(s.error));
+  const fix = signInFix(s).fix;
   const btn = noProjects(s)
     ? `<button class="signin no-drag" id="open-settings">Open Settings →</button>`
-    : isAuthLike(s.error)
+    : fix === "nebius_sign_in"
+      ? `<button class="signin no-drag" id="signin-nebius" data-tip="Its sign-in page opens in your browser; then the meter recovers automatically.">Sign in to Nebius →</button>`
+    : fix === "sign_in"
       ? `<button class="signin no-drag" id="signin" data-tip="Launches gcloud auth login in a terminal — finish the browser sign-in and the meter recovers automatically. (Needs the Google Cloud SDK.)">Sign in to GCP →</button>`
       : "";
   return `
@@ -364,6 +378,8 @@ function leaderboardHtml(s) {
 function wireBody() {
   const si = document.getElementById("signin");
   if (si) si.onclick = () => invoke("sign_in");
+  const sn = document.getElementById("signin-nebius");
+  if (sn) sn.onclick = () => invoke("nebius_sign_in");
   const os = document.getElementById("open-settings");
   if (os) os.onclick = () => invoke("open_settings");
   const ex = document.getElementById("expand");

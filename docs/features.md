@@ -52,9 +52,12 @@ Total <span>$</span>/hr and GPUs; per box uptime, GPU/CPU %, <span>$</span>/hr a
     each kind.
 - Optional spend windows and per-user leaderboard, from the audit logs: a box stops counting at a
   stop or preemption and again from a restart.
-- A status pill reads GCP LIVE, STALE (the last refresh did not finish), GCP OFFLINE, NO PROJECTS,
-  BILLING FAILED or COST PARTIAL (the audit history of a scanned project was denied or cut short, so
-  totals can undercount, whether or not a box of yours runs there now).
+- A status pill reads LIVE, STALE (the last refresh did not finish), OFFLINE (no project of either
+  cloud answered), N PROJECTS FAILED (the other projects' boxes still show), NO PROJECTS, BILLING
+  FAILED or COST PARTIAL (the audit history of a scanned project was denied or cut short, so totals
+  can undercount, whether or not a box of yours runs there now). GCP and Nebius count the same: when
+  all of GCP fails (a gcloud sign-in that ran out), the Nebius boxes still show, with `GCP: <reason>`
+  as one failed project, and a click on the pill runs the sign-in that failed.
 
 ## Tray icon
 
