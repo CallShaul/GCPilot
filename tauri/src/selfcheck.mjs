@@ -89,4 +89,6 @@ assert.equal(toastPage.narrowest(greedy, 40, 150, 2), 90, "two lines as even as 
 assert.equal(toastPage.narrowest(greedy, 40, 200, greedy(200)), 190, "one line when it fits");
 // The auto-close countdown reads m:ss, as the Swift banner (MeterModel.autoCloseText).
 assert.deepEqual(["mmss(120)", "mmss(59)", "mmss(0)"].map((e) => vm.runInContext(e, toastPage)), ["2:00", "0:59", "0:00"]);
+// A sign-in banner closes itself after 30 s, as the alerts do (Swift's alertLinger).
+assert.equal(vm.runInContext("LINGER.signin", toastPage), 30000, "a sign-in banner lingers 30 s");
 console.log("frontend selfcheck passed");

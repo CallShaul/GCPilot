@@ -67,6 +67,8 @@ pub struct AppState {
     // --- alert / auto-close / notify evaluation state (ports MeterModel's tracking) ---
     /// id -> name last poll (preempt/ready detection); None until a baseline exists (tally).
     known_boxes: Mutex<Option<HashMap<String, String>>>,
+    /// The sign-in banner's command last poll (sign_in_need): it opens once per episode.
+    sign_in_shown: Mutex<Option<&'static str>>,
     below_since: Mutex<HashMap<String, Instant>>, // id -> when util first went below the alert threshold
     fired: Mutex<HashSet<String>>,                // ids already alerted this low episode
     close_below_since: Mutex<HashMap<String, Instant>>,
@@ -1467,7 +1469,8 @@ fn slack_post(text: String) {
     tauri::async_runtime::spawn(async move { slack_send(&webhook, &text).await });
 }
 
-/// Emit a toast notification. kind = "preempt" | "ready" | "alert" | "price" | "autoclose". The external toast window
+/// Emit a toast notification. kind = "preempt" | "ready" | "alert" | "price" | "autoclose" ("signin":
+/// sign_in_banner). The external toast window
 /// (toast.js) listens, renders it, and positions itself over the widget's screen — like the Swift
 /// app's floating panels, rather than inline on the widget.
 fn toast(app: &AppHandle, kind: &str, text: &str) {
@@ -1764,6 +1767,48 @@ fn tally(
     (ready, gone, Some(next))
 }
 
+/// The sign-in a poll's failure asks for, by app.js signInFix's rule (the pill's Sign in link): the
+/// command that runs it, Nebius's first. A Nebius project's error is never GCP's, whatever its words.
+fn sign_in_need(snap: &model::Snapshot) -> Option<&'static str> {
+    if snap.error.iter().chain(&snap.project_errors).any(|e| e.contains(nebius::SIGN_IN_NEEDED)) {
+        return Some("nebius_sign_in");
+    }
+    let gcp = |e: &String| !e.starts_with("Nebius project") && is_auth_like(e);
+    let need = match &snap.error {
+        Some(e) => gcp(e),
+        None => snap.project_errors.iter().any(|e| e.starts_with("GCP: ") && gcp(e)),
+    };
+    need.then_some("sign_in")
+}
+
+/// app.js isAuthLike: an error a sign-in may fix.
+fn is_auth_like(err: &str) -> bool {
+    let e = err.to_lowercase();
+    ["gcloud", "sa key", "auth", "token", "401", "403", "unauthenticated", "permission"].iter().any(|k| e.contains(k))
+}
+
+/// The sign-in banner, for each snapshot the widget shows: it opens when a cloud's sign-in runs out
+/// (sign_in_need) and goes when it is back. The widget keeps its Sign in link meanwhile.
+fn sign_in_banner(app: &AppHandle, snap: &model::Snapshot) {
+    let st = app.state::<AppState>();
+    let need = sign_in_need(snap);
+    let shown = std::mem::replace(&mut *st.sign_in_shown.lock().unwrap(), need);
+    if need == shown {
+        return;
+    }
+    if let Some(id) = shown {
+        let _ = app.emit("toast-clear", json!({ "id": id, "kind": "signin" }));
+    }
+    let Some(cmd) = need.filter(|_| st.settings().flag("notifyOn", true)) else { return };
+    let text = if cmd == "nebius_sign_in" {
+        "Nebius sign-in needed — Nebius boxes can't be listed until you sign in"
+    } else {
+        "gcloud sign-in needed — GCP boxes can't be listed until you sign in"
+    };
+    let _ = app.emit("toast", json!({ "kind": "signin", "id": cmd, "text": text,
+                                     "action": { "label": "Sign in", "cmd": cmd } }));
+}
+
 /// Preemption / box-ready banners.
 fn detect_events(app: &AppHandle, snap: &model::Snapshot, notify_on: bool) {
     let st = app.state::<AppState>();
@@ -2015,6 +2060,7 @@ fn evaluate_events(app: &AppHandle, snap: &model::Snapshot) {
             s.auto_close_duration_min(),
         )
     };
+    sign_in_banner(app, snap);
     detect_events(app, snap, notify_on);
     evaluate_alerts(app, snap, &util_stat, &util_sources, alert_thr, alert_dur, counts_net);
     evaluate_auto_close(app, snap, &util_stat, &util_sources, counts_net, ac_on, ac_thr, ac_dur);
@@ -2972,6 +3018,7 @@ fn spawn_poll_loop(app: AppHandle) {
                     *st.last_snapshot.lock().unwrap() = snap.clone();
                     let _ = app.emit("snapshot", &snap);
                     update_tray_status(&app, &snap);
+                    sign_in_banner(&app, &snap); // OFFLINE with one cloud alone: its sign-in ran out?
                 }
                 nap(&app, &wake).await;
                 continue;
@@ -3077,6 +3124,7 @@ pub fn run() {
         last_snapshot: Mutex::new(model::Snapshot::connecting()),
         closing: Mutex::new(HashSet::new()),
         known_boxes: Mutex::new(None),
+        sign_in_shown: Mutex::new(None),
         below_since: Mutex::new(HashMap::new()),
         fired: Mutex::new(HashSet::new()),
         close_below_since: Mutex::new(HashMap::new()),
@@ -3243,6 +3291,28 @@ pub fn run() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The sign-in banner asks for what the pill's Sign in link runs (app.js signInFix), Nebius's first.
+    #[test]
+    fn the_sign_in_banner_follows_the_pills_rule() {
+        let snap = |error: Option<&str>, pe: &[&str]| model::Snapshot {
+            error: error.map(String::from),
+            project_errors: pe.iter().map(|e| e.to_string()).collect(),
+            ..Default::default()
+        };
+        let nebius_out = format!("Nebius project p: {}", nebius::SIGN_IN_NEEDED);
+        assert_eq!(sign_in_need(&snap(Some("gcloud auth failed — run: gcloud auth login"), &[])), Some("sign_in"));
+        assert_eq!(sign_in_need(&snap(None, &["GCP: HTTP 401: expired"])), Some("sign_in"));
+        assert_eq!(sign_in_need(&snap(None, &[&nebius_out])), Some("nebius_sign_in"));
+        assert_eq!(sign_in_need(&snap(None, &["GCP: HTTP 401: expired", &nebius_out])), Some("nebius_sign_in"));
+        assert_eq!(sign_in_need(&snap(None, &["Nebius project p: HTTP 403 permission denied"])), None);
+        assert_eq!(sign_in_need(&snap(Some("no projects set — Settings › Connection"), &[])), None);
+        assert_eq!(sign_in_need(&snap(None, &["GCP: connection reset"])), None);
+        assert_eq!(sign_in_need(&snap(None, &[])), None);
+        // One keyword list in both languages.
+        assert!(include_str!("../../src/app.js")
+            .contains(r#"["gcloud", "sa key", "auth", "token", "401", "403", "unauthenticated", "permission"]"#));
+    }
 
     /// A reading holds 90 s, a failed try (a just-booted box refusing SSH) only 30 s. Swift pins the same.
     #[test]

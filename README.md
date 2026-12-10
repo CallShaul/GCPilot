@@ -228,9 +228,10 @@ same.
 - **Box gone** (closed, auto-closed, preempted or at its run cap)<br><img src="docs/screenshots/toast-gone-7cd0e45e.png" width="611">
 - **Low utilization**<br><img src="docs/screenshots/toast-alert-6651832b.png" width="767">
 - **Auto-closing** an idle box: a 2:00 countdown with **Cancel** first, then the delete<br><img src="docs/screenshots/toast-countdown-ebef5fbf.png" width="735"><br><img src="docs/screenshots/toast-autoclose-a58f6f71.png" width="655">
-- **Sign-in ran out** (gcloud or the Nebius CLI): the widget reads OFFLINE, and one click on
-  **Sign in to … →** runs the sign-in. With both clouds set, the other cloud's boxes stay, the pill
-  reads 1 PROJECT FAILED, and a click on the pill runs it.<br><img src="docs/screenshots/signin-gcp-fa88985e.png" width="440"><br><img src="docs/screenshots/signin-nebius-2e75b883.png" width="440">
+- **Sign-in ran out** (gcloud or the Nebius CLI): a banner with **Sign in** opens once and closes
+  itself after 30 s. The widget reads OFFLINE, and one click on **Sign in to … →** runs the sign-in.
+  With both clouds set, the other cloud's boxes stay, the pill reads 1 PROJECT FAILED, and a click on
+  the pill runs it.<br><img src="docs/screenshots/toast-signin-gcp-8ffa6a8d.png" width="735"><br><img src="docs/screenshots/toast-signin-nebius-9edff7dc.png" width="759"><br><img src="docs/screenshots/signin-gcp-fa88985e.png" width="440"><br><img src="docs/screenshots/signin-nebius-2e75b883.png" width="440">
 
 ## Docs
 

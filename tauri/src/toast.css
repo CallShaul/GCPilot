@@ -63,9 +63,10 @@ body {
 .toast-copy:hover {
   opacity: 1;
 }
-/* box gone, and low utilization in the same orange */
+/* box gone, low utilization and a sign-in that ran out in the same orange */
 .toast-preempt,
-.toast-alert {
+.toast-alert,
+.toast-signin {
   background: #d9822b;
   color: #fff;
 }

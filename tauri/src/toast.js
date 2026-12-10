@@ -6,10 +6,10 @@ const stack = $("stack");
 // 76-character alert with most of the screen free.
 const MAX = Math.min(1000, Math.max(560, Math.round(screen.availWidth * 0.6)));
 document.documentElement.style.setProperty("--toast-max", `${MAX}px`);
-const ICON = { preempt: "⚡", ready: "✅", alert: "⚠", price: "🔔", autoclose: "⚠" };
-// Util, price and auto-close toasts linger 30 s (the widget keeps the state), preempt/ready 8 s; one with
-// an action (the cheaper-found Request) waits for you. The Swift app's alertLinger.
-const LINGER = { alert: 30000, price: 30000, autoclose: 30000 };
+const ICON = { preempt: "⚡", ready: "✅", alert: "⚠", price: "🔔", autoclose: "⚠", signin: "🔑" };
+// Util, price, auto-close and sign-in toasts linger 30 s (the widget keeps the state), preempt/ready 8 s;
+// the cheaper-found Request waits for you. The Swift app's alertLinger.
+const LINGER = { alert: 30000, price: 30000, autoclose: 30000, signin: 30000 };
 
 function present() {
   // Measure the content and hand the size to Rust, which positions + shows the window.
@@ -95,12 +95,18 @@ function addToast(kind, text, action, id, secs) {
   const kill = () => { el.remove(); refresh(); };
   x.onclick = kill;
   el.append(msg);
-  // A cheaper-price toast carries the swap payload for its Request button.
+  // A toast that names a fix carries the button that runs it: `cmd` is a plain command name (a
+  // sign-in), anything else is the cheaper-price swap payload.
   if (action) {
     const req = document.createElement("button");
     req.className = "toast-req";
     req.textContent = action.label || "Request";
     req.onclick = () => {
+      if (action.cmd) {
+        invoke(action.cmd).catch(() => {});
+        kill();
+        return;
+      }
       invoke("swap_now", {
         scope: action.scope, region: action.region, bootGb: action.bootGb,
         oldName: action.oldName, oldZone: action.oldZone, oldProject: action.oldProject,
@@ -128,9 +134,9 @@ function addToast(kind, text, action, id, secs) {
   stack.appendChild(el);
   balance(el, msg);
   present();
-  // preempt/ready auto-dismiss after 8s, util, price and auto-close toasts after 30s; a Request or
-  // countdown one waits.
-  if (!action && !clock) setTimeout(kill, LINGER[kind] || 8000);
+  // preempt/ready auto-dismiss after 8s, util, price, auto-close and sign-in toasts after 30s; a swap
+  // Request or a countdown waits.
+  if (!clock && !(action && !action.cmd)) setTimeout(kill, LINGER[kind] || 8000);
 }
 
 async function main() {

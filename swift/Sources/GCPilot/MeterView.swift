@@ -37,17 +37,11 @@ struct MeterView: View {
     private var warn: Bool { snap.error == nil && alerting }   // border flags util alerts
     /// The failure is a signed-out Nebius CLI (offline with Nebius alone, or one of N PROJECTS FAILED): a
     /// click signs in (app.js's nebius_sign_in fix).
-    private var nebiusSignIn: Bool {
-        !model.stale && ([snap.error ?? ""] + snap.projectErrors).contains { $0.contains(Nebius.signInNeeded) }
-    }
+    private var nebiusSignIn: Bool { !model.stale && MeterModel.signIns(snap).nebius }
 
     /// The failure is GCP's sign-in (offline, or "GCP: …" beside Nebius boxes, GCPClient.live): a click
     /// runs gcloud auth login. A Nebius project's error never is, whatever its words.
-    private var gcpSignIn: Bool {
-        let gcp = { (e: String) in !e.hasPrefix("Nebius project") && self.isAuthLike(e) }
-        if let err = snap.error { return gcp(err) }
-        return !model.stale && snap.projectErrors.contains { $0.hasPrefix("GCP: ") && gcp($0) }
-    }
+    private var gcpSignIn: Bool { (snap.error != nil || !model.stale) && MeterModel.signIns(snap).gcp }
 
     /// Status pill: no projects (amber) > offline (red) > stale / failed projects / billing-failed
     /// (amber) > live (green).
@@ -634,12 +628,6 @@ struct MeterView: View {
         return String(format: " · network ↓%.2f ↑%.2f MB/s", (r.netIn ?? 0) / 1e6, (r.netOut ?? 0) / 1e6)
     }
 
-    private func isAuthLike(_ err: String) -> Bool {
-        let e = err.lowercased()
-        return ["gcloud", "sa key", "auth", "token", "401", "403", "unauthenticated", "permission"]
-            .contains(where: e.contains)
-    }
-
     /// Hover explanation for the error/"$—" state — spells out the SA-key/gcloud auth
     /// requirement and the fix when the failure is auth-related.
     private func errorHelp(_ err: String) -> String {
@@ -647,7 +635,7 @@ struct MeterView: View {
         if err.hasPrefix("Nebius project") {
             return "Last poll failed: \(err)\nCheck your network and that the nebius CLI is signed in."
         }
-        guard isAuthLike(err) else {
+        guard MeterModel.isAuthLike(err) else {
             return "Last poll failed: \(err)\nCheck your network and that gcloud is authenticated."
         }
         return """

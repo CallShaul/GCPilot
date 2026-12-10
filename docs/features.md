@@ -139,13 +139,15 @@ Low utilization (GPU/CPU), opt-in idle auto-close, a Slack webhook.
 
 ## Notifications
 
-Box ready, cheaper box, price alert, swap, box gone, low utilization, auto-close. Each toast has a
-copy button. Every toast about a box names its hardware after its name: `(8×H100)`, or
+Box ready, cheaper box, price alert, swap, box gone, low utilization, auto-close, sign-in. Each toast
+has a copy button. Every toast about a box names its hardware after its name: `(8×H100)`, or
 `(64 cores CPU)` for a CPU box. A toast's text is one line when it fits; else two lines of about the
 same length, and the toast is only as wide as its longer line (more lines only when two cannot hold
 the text). Lines break only at spaces, and a toast's text is at most 60% of the screen wide (1000 pt
-at most). Green is good news (box ready, cheaper box, price alert, swap), orange is box gone and low
-utilization, red is auto-close.
+at most). Green is good news (box ready, cheaper box, price alert, swap), orange is box gone, low
+utilization and a sign-in that ran out, red is auto-close. Box ready and box gone close after 8 s. Low
+utilization, a price alert, a swap, the auto-close delete and a sign-in close after 30 s. A cheaper-box
+offer and a countdown stay until you act.
 
 - **Box ready**<br><img src="screenshots/toast-ready-fbc5812f.png" width="445">
 - **Cheaper box found** (**Request** swaps)<br><img src="screenshots/toast-cheaper-8511b179.png" width="893">
@@ -154,9 +156,10 @@ utilization, red is auto-close.
 - **Box gone** (closed, auto-closed, preempted or at its run cap)<br><img src="screenshots/toast-gone-7cd0e45e.png" width="611">
 - **Low utilization**<br><img src="screenshots/toast-alert-6651832b.png" width="767">
 - **Auto-closing** an idle box: a 2:00 countdown with **Cancel** first, then the delete<br><img src="screenshots/toast-countdown-ebef5fbf.png" width="735"><br><img src="screenshots/toast-autoclose-a58f6f71.png" width="655">
-- **Sign-in ran out** (gcloud or the Nebius CLI): the widget reads OFFLINE, and one click on
-  **Sign in to … →** runs the sign-in. With both clouds set, the other cloud's boxes stay, the pill
-  reads 1 PROJECT FAILED, and a click on the pill runs it.<br><img src="screenshots/signin-gcp-fa88985e.png" width="440"><br><img src="screenshots/signin-nebius-2e75b883.png" width="440">
+- **Sign-in ran out** (gcloud or the Nebius CLI): a banner with **Sign in** opens once and closes
+  itself after 30 s. The widget reads OFFLINE, and one click on **Sign in to … →** runs the sign-in.
+  With both clouds set, the other cloud's boxes stay, the pill reads 1 PROJECT FAILED, and a click on
+  the pill runs it.<br><img src="screenshots/toast-signin-gcp-8ffa6a8d.png" width="735"><br><img src="screenshots/toast-signin-nebius-9edff7dc.png" width="759"><br><img src="screenshots/signin-gcp-fa88985e.png" width="440"><br><img src="screenshots/signin-nebius-2e75b883.png" width="440">
 
 ## Leaderboard
 

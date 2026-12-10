@@ -938,6 +938,21 @@ let back = MeterModel.boxEvents(known: be.known, misses: be.misses, current: ["1
 precondition(back.ready.isEmpty && back.misses.isEmpty, "a box back inside the window never left")
 be = MeterModel.boxEvents(known: be.known, misses: be.misses, current: [:], complete: true)
 precondition(be.gone == ["a"] && be.known == [:] && be.misses.isEmpty, "a second miss announces it gone")
+// The sign-in banner and the widget's Sign in links ask for the same sign-ins: gcloud's for GCP's failure,
+// Nebius's for a signed-out CLI, never GCP's for a Nebius project. Tauri's the_sign_in_banner_follows_the_pills_rule.
+func signIns(_ error: String?, _ pe: [String] = []) -> (gcp: Bool, nebius: Bool) {
+    var s = Snapshot(); s.error = error; s.projectErrors = pe
+    return MeterModel.signIns(s)
+}
+let nebiusOut = "Nebius project p: " + Nebius.signInNeeded
+precondition(signIns("gcloud auth failed — run: gcloud auth login") == (true, false), "gcloud signed out")
+precondition(signIns(nil, ["GCP: HTTP 401: expired"]) == (true, false), "GCP signed out beside Nebius boxes")
+precondition(signIns(nil, [nebiusOut]) == (false, true), "Nebius signed out")
+precondition(signIns(nil, ["GCP: HTTP 401: expired", nebiusOut]) == (true, true), "both signed out")
+precondition(signIns(nil, ["Nebius project p: HTTP 403 permission denied"]) == (false, false), "a Nebius error is never GCP's")
+precondition(signIns(GCPClient.noProjects) == (false, false) && signIns(nil, ["GCP: connection reset"]) == (false, false),
+             "no projects, or a network error, is no sign-in")
+print("sign-in OK (banner and widget links share one rule)")
 // One low-utilization episode, for the alert and auto-close alike: it fires once after its duration, no
 // reading carries the timer, a recovery (or a box gone) ends it. Tauri's low_episodes test.
 var lowSince: [String: Date] = [:], lowFired: Set<String> = []

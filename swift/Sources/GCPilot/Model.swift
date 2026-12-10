@@ -310,6 +310,11 @@ final class MeterModel: ObservableObject {
     /// Colored event banner (preemption = orange, box ready = green). Set by AppDelegate.
     var onNotify: ((String, NotifyKind) -> Void)?
     enum NotifyKind { case ready, preempt }
+    /// Sign-in banner (orange, Sign in button): a cloud's sign-in ran out (detectSignIn), and its end.
+    /// Set by AppDelegate.
+    var onSignIn: ((SignIn, String) -> Void)?
+    var onSignInCleared: (() -> Void)?
+    enum SignIn { case gcp, nebius }
 
     /// Live per-GPU detail for the open box popover (refreshed on its own timer).
     @Published var detail: [GPUStat] = []
@@ -717,6 +722,37 @@ final class MeterModel: ObservableObject {
         var next = current.merging(known.filter { misses[$0.key] != nil }) { a, _ in a }
         for id in gone { misses[id] = nil; next[id] = nil }
         return (current.filter { known[$0.key] == nil }.map(\.value).sorted(), gone.map { known[$0] ?? $0 }, next, misses)
+    }
+
+    /// The sign-ins a poll's failure asks for (the widget's Sign in links, the sign-in banner): Nebius's for
+    /// a signed-out CLI, gcloud's for GCP's (offline, or "GCP: …" beside Nebius boxes, GCPClient.live). A
+    /// Nebius project's error is never GCP's, whatever its words. Tauri's sign_in_need.
+    nonisolated static func signIns(_ s: Snapshot) -> (gcp: Bool, nebius: Bool) {
+        let gcp = { (e: String) in !e.hasPrefix("Nebius project") && isAuthLike(e) }
+        return (s.error.map(gcp) ?? s.projectErrors.contains { $0.hasPrefix("GCP: ") && gcp($0) },
+                ([s.error ?? ""] + s.projectErrors).contains { $0.contains(Nebius.signInNeeded) })
+    }
+
+    /// An error a sign-in may fix (app.js isAuthLike).
+    nonisolated static func isAuthLike(_ err: String) -> Bool {
+        let e = err.lowercased()
+        return ["gcloud", "sa key", "auth", "token", "401", "403", "unauthenticated", "permission"]
+            .contains(where: e.contains)
+    }
+
+    nonisolated static let gcpSignInNotice = "gcloud sign-in needed — GCP boxes can't be listed until you sign in"
+    nonisolated static let nebiusSignInNotice = "Nebius sign-in needed — Nebius boxes can't be listed until you sign in"
+    /// The cloud the sign-in banner was last raised for (nil: none needed), so it opens once per episode.
+    private var signInShown: SignIn?
+    /// For each snapshot the widget shows: the sign-in banner opens when a cloud's sign-in runs out
+    /// (Nebius's first) and goes when it is back. The widget keeps its Sign in link meanwhile.
+    private func detectSignIn() {
+        let n = Self.signIns(snapshot)
+        let need: SignIn? = n.nebius ? .nebius : n.gcp ? .gcp : nil
+        guard need != signInShown else { return }
+        signInShown = need
+        guard let need else { onSignInCleared?(); return }
+        if notifyOn { onSignIn?(need, need == .nebius ? Self.nebiusSignInNotice : Self.gcpSignInNotice) }
     }
 
     private func detectEvents() {
@@ -1564,6 +1600,7 @@ final class MeterModel: ObservableObject {
             failStreak += 1
             guard Self.reportOffline(failStreak: failStreak, alreadyOffline: snapshot.offline) else { return }
             snapshot = Snapshot.failure(error.localizedDescription.prefix(120).description)
+            detectSignIn()      // OFFLINE with one cloud alone: its sign-in ran out?
             return
         }
         // A pass begun under another identifier holds the OLD one's boxes: applying them would fire
@@ -1584,6 +1621,7 @@ final class MeterModel: ObservableObject {
         closing.formIntersection(Set(snap.rows.map(\.closeKey)))   // drop "closing…" once the box is gone
         reconcilePending()      // drop pending requests whose box now exists…
         if !resumedPending { resumedPending = true; resumePending() }   // …then resume the rest, once
+        detectSignIn()          // the sign-in banner
         detectEvents()          // preemption / box-ready notifications
         evaluateAlerts()
         evaluateAutoClose()     // opt-in idle auto-delete

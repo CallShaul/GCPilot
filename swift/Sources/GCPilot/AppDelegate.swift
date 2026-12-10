@@ -47,6 +47,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     /// price toast can't wipe the swap offer (Tauri stacks each toast).
     private var cheaper: NSPanel?
     private var notify: NSPanel?
+    private var signInShowing = false   // the notify panel holds the sign-in banner (a recovery takes only it down)
     /// The auto-close countdowns' own panel too: no later banner may hide a Cancel.
     private var countdown: NSPanel?
     private var statusItem: NSStatusItem?   // menu-bar icon, always there; only the widget toggles
@@ -123,6 +124,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         model.onWindowSettings = { [weak self] in self?.applyWindowState() }
         model.onCheaperFound = { [weak self] msg, request in self?.showCheaperToast(msg, request) }
         model.onNotify = { [weak self] msg, kind in self?.showNotify(msg, kind) }
+        model.onSignIn = { [weak self] cloud, msg in self?.showSignIn(cloud, msg) }
+        model.onSignInCleared = { [weak self] in
+            guard let self, self.signInShowing else { return }   // a later ready / gone banner stays
+            self.notify?.orderOut(nil); self.signInShowing = false
+        }
         model.onUpdateAvailable = { [weak self] latest in self?.showUpdatePrompt(latest) }
         model.onOpenSettings = { [weak self] in self?.showSettings() }
         model.start()
@@ -134,11 +140,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     /// Preemption (orange) / box-ready (green) banner. Auto-dismisses.
     private func showNotify(_ msg: String, _ kind: MeterModel.NotifyKind) {
+        signInShowing = false
         let preempt = kind == .preempt
         presentToast(ToastView(text: msg, bg: preempt ? .orange : Self.green,
                                icon: preempt ? "bolt.slash.fill" : "checkmark.circle.fill",
                                onClose: { [weak self] in self?.notify?.orderOut(nil) }),
                      into: &notify, top: 96, linger: 8)
+    }
+
+    /// Sign-in banner (orange, Sign in button) in the notify panel. It lingers `alertLinger` (the widget
+    /// keeps its Sign in link), and the sign-in coming back takes it down.
+    private func showSignIn(_ cloud: MeterModel.SignIn, _ msg: String) {
+        let close = { [weak self] in self?.notify?.orderOut(nil); self?.signInShowing = false }
+        presentToast(ToastView(text: msg, bg: .orange, icon: "key.fill", actionTitle: "Sign in",
+                               onAction: { [weak self] in
+                                   if cloud == .nebius { self?.model.signInToNebius() } else { self?.model.signInToGCP() }
+                                   close()
+                               },
+                               onClose: close),
+                     into: &notify, top: 96, linger: Self.alertLinger)
+        signInShowing = true
     }
 
     // MARK: auto-update popup
