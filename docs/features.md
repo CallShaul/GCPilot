@@ -36,7 +36,7 @@ Total <span>$</span>/hr and GPUs; per box uptime, GPU/CPU %, <span>$</span>/hr a
 - The NET MB/s column turns blue at 1 MB/s or more. It is live from the SSH probe's 1-s sample,
   refreshed about every 90 s, else from Cloud Monitoring, 2-3 min behind. Settings › "Count network
   traffic as activity" (on by default) keeps such a box out of the idle alert.
-- It also shows boxes being created, and idle disks.
+- It also shows boxes being created, idle disks and your price alerts.
 - Optional spend windows and per-user leaderboard, from the audit logs: a box stops counting at a
   stop or preemption and again from a restart.
 - A status pill reads GCP LIVE, STALE (the last refresh did not finish), GCP OFFLINE, NO PROJECTS,

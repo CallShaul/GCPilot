@@ -8,7 +8,7 @@ Nebius costs right now, and can close the idle ones for you.
 [![License: Apache 2.0](https://img.shields.io/github/license/CallShaul/GCPilot)](LICENSE)
 [![GitHub stars](https://img.shields.io/github/stars/CallShaul/GCPilot?style=social)](https://github.com/CallShaul/GCPilot/stargazers)
 
-<p align="center"><img src="docs/screenshots/widget-2c43a7fe.png" width="440"></p>
+<p align="center"><img src="docs/screenshots/widget-e2e7b413.png" width="440"></p>
 
 - **See what every box costs, live:** <span>$</span>/hr, GPU and CPU use, and network traffic, for
   GCP and Nebius boxes side by side.
@@ -87,3 +87,7 @@ the boxes billing now ([every state](docs/features.md#tray-icon)).
 
 Made by Shaul Shvimmer ([@CallShaul](https://github.com/CallShaul)). [Apache License 2.0](LICENSE).
 Forks keep the [NOTICE](NOTICE) file. Pull requests are welcome.
+
+⚠️ Use at your own risk. GCPilot creates and deletes billable cloud VMs, including automatically: idle
+auto-close, price alerts that create boxes, and region swaps. Try it on a test project first and keep an
+eye on your cloud bill. Provided "as is", without warranty of any kind, under the Apache License 2.0.
