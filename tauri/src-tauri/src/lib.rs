@@ -860,7 +860,7 @@ fn fire_alert(app: &AppHandle, al: &alerts::PriceAlert, region: &str, price: f64
 
 /// Whether the identifier `prefix` owns box `name` — what auto-close and swaps may delete and the SSH
 /// probe may reach: the identifier as whole dash-separated part(s) of the name, followed by the box's
-/// shape as make_machine_name writes it (alice-h100-8g-…, alice-rtx-pro-6000-…, …-shaul-h100x8-…), or
+/// shape as make_machine_name writes it (alice-h100-8g-…, alice-rtx-pro-6000-…, …-carol-h100x8-…), or
 /// behind the 'g' make_machine_name puts before one that starts with a digit. So "alice" never owns
 /// malice-h100-8g, and "alex" never owns alex-chen-h100-8g. Never a watch-list box (someone else's by
 /// definition), and nothing while the identifier is empty (the rows are then every box in the projects).
