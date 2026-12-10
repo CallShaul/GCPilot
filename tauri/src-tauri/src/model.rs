@@ -138,6 +138,8 @@ pub struct WindowsData {
     pub billing_failed: bool,
     pub cost_incomplete: bool,
     pub cost_intervals: Vec<CostInterval>,
+    /// The billing month's paid data transfer: estimated, then validated by the bill.
+    pub transfer: Option<crate::transfer::Transfer>,
 }
 
 /// The whole widget state pushed to the frontend each poll.
@@ -158,6 +160,8 @@ pub struct Snapshot {
     pub cost_intervals: Vec<CostInterval>,
     /// Disks billing with nothing running on them (see `IdleDisk`).
     pub idle_disks: Vec<IdleDisk>,
+    /// The billing month's paid data transfer (WindowsData.transfer); None until the first windows pass.
+    pub transfer: Option<crate::transfer::Transfer>,
     pub all_rows: Vec<Row>,
     pub error: Option<String>,
     /// "project X: reason" for each project whose listing failed while others answered.
@@ -196,6 +200,7 @@ impl Snapshot {
         self.billing_failed = w.billing_failed;
         self.cost_incomplete = w.cost_incomplete;
         self.cost_intervals = w.cost_intervals.clone();
+        self.transfer = w.transfer.clone();
     }
 }
 

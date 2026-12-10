@@ -8,11 +8,13 @@ Nebius costs right now, and can close the idle ones for you.
 [![License: Apache 2.0](https://img.shields.io/github/license/CallShaul/GCPilot)](LICENSE)
 [![GitHub stars](https://img.shields.io/github/stars/CallShaul/GCPilot?style=social)](https://github.com/CallShaul/GCPilot/stargazers)
 
-<p align="center"><img src="docs/screenshots/widget-e2e7b413.png" width="440"></p>
+<p align="center"><img src="docs/screenshots/widget-a65efbf4.png" width="440"></p>
 
 - **See what every box costs, live:** <span>$</span>/hr, GPU and CPU use, and network traffic, for
   GCP and Nebius boxes side by side.
 - **Close idle boxes:** low-utilization alerts, with opt-in auto-close and Slack.
+- **Watch data transfer costs:** this month's paid transfer (to the internet, Nebius included, and
+  between regions), first estimated from live traffic, then validated by your billing export.
 - **Create boxes for less:** live prices and availability per region, and price alerts that create
   the box, or swap it to a cheaper region.
 - **Two apps, one settings file:** a native Swift app for macOS and a Tauri app for macOS and

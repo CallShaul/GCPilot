@@ -6,7 +6,7 @@
 use crate::auth::Auth;
 use crate::model::*;
 use crate::settings::Settings;
-use crate::{billing, billing_catalog, config, gcp, pricing, windows};
+use crate::{billing, billing_catalog, config, gcp, pricing, transfer, windows};
 use billing_catalog::GpuPrices;
 use pricing::SkyCatalog;
 use std::collections::{HashMap, HashSet};
@@ -22,6 +22,7 @@ pub struct Client {
     auth: Auth,
     catalog: Mutex<Option<(Option<Arc<SkyCatalog>>, Instant)>>, // None = the last fetch failed
     billing: Mutex<Option<(Arc<GpuPrices>, Instant, bool)>>, // (prices, at, complete)
+    transfer_prices: Mutex<Option<(Option<Arc<transfer::Prices>>, Instant)>>, // None = the last fetch failed
     windows_cache: Mutex<Option<(WindowsData, Instant)>>,
     /// Bumped (under windows_cache's lock) by every invalidate: a recompute begun before is dropped.
     windows_gen: AtomicU64,
@@ -71,6 +72,7 @@ impl Client {
             auth: Auth::new(),
             catalog: Mutex::new(None),
             billing: Mutex::new(None),
+            transfer_prices: Mutex::new(None),
             windows_cache: Mutex::new(None),
             windows_gen: AtomicU64::new(0),
             idle_disks: Mutex::new(HashMap::new()),
@@ -118,6 +120,25 @@ impl Client {
         let arc = Arc::new(prices);
         *self.billing.lock().unwrap() = Some((arc.clone(), Instant::now(), complete));
         Some(arc)
+    }
+
+    /// Cloud Storage's transfer prices, 6h TTL (10min after a failure). A viewer SA key may not read
+    /// the price list, so a failed SA read tries the gcloud login, as refresh_billing does.
+    async fn refresh_transfer_prices(&self, s: &Settings, token: &str) -> Option<Arc<transfer::Prices>> {
+        if let Some((p, at)) = self.transfer_prices.lock().unwrap().as_ref() {
+            if at.elapsed() < if p.is_some() { SIX_HOURS } else { TEN_MIN } {
+                return p.clone();
+            }
+        }
+        let mut fetched = transfer::prices(token).await;
+        if fetched.is_none() && crate::auth::has_sa_key(&s.sa_key_path()).await {
+            if let Ok(g) = self.auth.gcloud_token_raw().await {
+                fetched = transfer::prices(&g).await;
+            }
+        }
+        let p = fetched.map(Arc::new);
+        *self.transfer_prices.lock().unwrap() = Some((p.clone(), Instant::now()));
+        p
     }
 
     /// Disks nothing running is using, for the name-filtered set, in `projects` (those whose
@@ -293,8 +314,16 @@ impl Client {
             price(s, cat, bill, mt, region, spot, Some((accel, gpus))).unwrap_or(0.0)
         };
         let gpu_only = s.flag("gpuOnly", false);
-        let audit = windows::windowed_cost(&events, all, &prefix, true, gpu_only, &denied, &rate);
+        // No project, no counters to read: no line, rather than a $0 that reads as measured.
+        let moved = if projects.is_empty() {
+            None
+        } else {
+            let prices = self.refresh_transfer_prices(s, &token).await;
+            Some(transfer::month(s, &token, prices.as_deref()).await)
+        };
+        let mut audit = windows::windowed_cost(&events, all, &prefix, true, gpu_only, &denied, &rate);
         if !s.billing_enabled() {
+            audit.transfer = moved;
             return Ok(audit);
         }
         // Billing-exact money over the grid and the board; the audit intervals stay for the plot.
@@ -302,11 +331,13 @@ impl Client {
         if let Some(mut w) = bq {
             w.cost_intervals = audit.cost_intervals;
             w.cost_incomplete = audit.cost_incomplete;
+            w.transfer = moved;
             return Ok(w);
         }
         // Billing was asked for and failed: GPU-hours, never estimated dollars passed off as exact.
         let mut w = windows::windowed_cost(&events, all, &prefix, false, gpu_only, &denied, &rate);
         w.billing_failed = true;
+        w.transfer = moved;
         Ok(w)
     }
 

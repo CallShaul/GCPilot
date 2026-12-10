@@ -129,14 +129,20 @@ enum Monitoring {
 
     /// The timeSeries of one Monitoring query; [] on any failure (telemetry is best-effort).
     private static func timeSeries(_ project: String, _ query: [URLQueryItem], _ token: String) async -> [[String: Any]] {
-        guard var c = URLComponents(string: "https://monitoring.googleapis.com/v3/projects/\(project)/timeSeries") else { return [] }
+        await readSeries(project, query, token) ?? []
+    }
+
+    /// The timeSeries a query returns, nil when the read failed (a query that matches nothing answers
+    /// 200 with no `timeSeries`: an empty list). Tauri's gcp::read_series.
+    static func readSeries(_ project: String, _ query: [URLQueryItem], _ token: String) async -> [[String: Any]]? {
+        guard var c = URLComponents(string: "https://monitoring.googleapis.com/v3/projects/\(project)/timeSeries") else { return nil }
         c.queryItems = query
-        guard let url = c.url else { return [] }
+        guard let url = c.url else { return nil }
         var req = URLRequest(url: url)
         req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         guard let (data, resp) = try? await URLSession.shared.data(for: req),
               (resp as? HTTPURLResponse)?.statusCode == 200,
-              let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return [] }
+              let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return nil }
         return root["timeSeries"] as? [[String: Any]] ?? []
     }
 
@@ -155,7 +161,7 @@ enum Monitoring {
     }
 
     /// A point's number: doubleValue, or int64Value (sent as a string).
-    private static func value(_ p: [String: Any]?) -> Double? {
+    static func value(_ p: [String: Any]?) -> Double? {
         let v = p?["value"] as? [String: Any]
         return v?["doubleValue"] as? Double ?? (v?["int64Value"] as? String).flatMap(Double.init)
     }

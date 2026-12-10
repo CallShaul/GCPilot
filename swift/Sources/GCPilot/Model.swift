@@ -257,6 +257,7 @@ struct Windows {
     var billingFailed = false
     var costIncomplete = false          // audit-log access denied → history undercounts
     var costIntervals: [CostInterval] = []   // your boxes' raw lifespans, for the usage plot
+    var transfer: Transfer?             // the billing month's paid data transfer: estimated, then validated
 }
 
 @MainActor

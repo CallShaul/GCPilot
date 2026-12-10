@@ -37,7 +37,7 @@ enum Billing {
         GROUP BY name
         """
         guard let rows = await query(sql, project: project, token: token) else { return nil }
-        return bucket(rows, prefix: prefix.lowercased())
+        return bucket(boxCosts(rows), prefix: prefix.lowercased())
     }
 
     /// One row per instance: its net cost in each window. Public for the self-check.
@@ -79,7 +79,8 @@ enum Billing {
         return safe.isEmpty ? nil : safe.map { "'\($0)'" }.joined(separator: ",")
     }
 
-    private static func query(_ sql: String, project: String, token: String) async -> [BoxCost]? {
+    /// A jobs.query answer's rows; nil when the query failed or came back truncated.
+    static func query(_ sql: String, project: String, token: String) async -> [[String]]? {
         guard let url = URL(string: "https://bigquery.googleapis.com/bigquery/v2/projects/\(project)/queries"),
               let body = try? JSONSerialization.data(withJSONObject:
                 ["query": sql, "useLegacySql": false, "timeoutMs": 55_000, "maxResults": 100_000]) else { return nil }
@@ -93,7 +94,7 @@ enum Billing {
               (resp as? HTTPURLResponse)?.statusCode == 200,
               let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               (obj["jobComplete"] as? Bool) == true else { return nil }
-        let rows = parse(obj)
+        let rows = cells(obj)
         // jobs.query returns one inline page; if BigQuery truncated (more rows than
         // returned), the totals would silently undercount — bail to the audit fallback
         // rather than report a low number.
@@ -101,14 +102,18 @@ enum Billing {
         return rows
     }
 
-    /// Parse a BigQuery `jobs.query` response into BoxCost rows (all values are strings).
-    static func parse(_ obj: [String: Any]) -> [BoxCost] {
+    /// A BigQuery `jobs.query` response → its rows' cells (every value is a string; a null reads as "").
+    static func cells(_ obj: [String: Any]) -> [[String]] {
         guard let rows = obj["rows"] as? [[String: Any]] else { return [] }
-        func num(_ f: [[String: Any]], _ i: Int) -> Double { Double((f[i]["v"] as? String) ?? "") ?? 0 }
-        return rows.compactMap { row in
-            guard let f = row["f"] as? [[String: Any]], f.count >= 6 else { return nil }
-            return BoxCost(name: (f[0]["v"] as? String) ?? "",
-                           d: num(f, 1), w: num(f, 2), m: num(f, 3), h6: num(f, 4), y: num(f, 5))
+        return rows.compactMap { ($0["f"] as? [[String: Any]])?.map { ($0["v"] as? String) ?? "" } }
+    }
+
+    /// Rows (name, d, w, m, h6, y) → BoxCost; a row with fewer cells is skipped.
+    static func boxCosts(_ rows: [[String]]) -> [BoxCost] {
+        rows.compactMap { f in
+            guard f.count >= 6 else { return nil }
+            func num(_ i: Int) -> Double { Double(f[i]) ?? 0 }
+            return BoxCost(name: f[0], d: num(1), w: num(2), m: num(3), h6: num(4), y: num(5))
         }
     }
 }
@@ -126,9 +131,9 @@ func billingDemo() {
 
     // A jobs.query answer: every cell a string, in the SELECT's column order (name, d, w, m, h6, y).
     func row(_ cells: [String]) -> [String: Any] { ["f": cells.map { ["v": $0] }] }
-    let rows = Billing.parse(["rows": [row(["alice-h100-8g", "10", "70", "300", "1800", "3600"]),
+    let rows = Billing.boxCosts(Billing.cells(["rows": [row(["alice-h100-8g", "10", "70", "300", "1800", "3600"]),
                                        row(["sky-3f9a-bob-a100-8g", "5", "35", "150", "900", "1800"]),
-                                       row(["short"])]])   // too few cells: skipped
+                                       row(["short"])]]))   // too few cells: skipped
     assert(rows.count == 2 && rows[0].h6 == 1800 && rows[1].d == 5)
     let mine = Billing.bucket(rows, prefix: "alice")
     assert(mine.week == 70 && mine.year == 3600)            // only alice's box counts as mine

@@ -37,6 +37,18 @@ Total <span>$</span>/hr and GPUs; per box uptime, GPU/CPU %, <span>$</span>/hr a
   refreshed about every 90 s, else from Cloud Monitoring, 2-3 min behind. Settings › "Count network
   traffic as activity" (on by default) keeps such a box out of the idle alert.
 - It also shows boxes being created, idle disks and your price alerts.
+- Data transfer: one line shows the paid data transfer of Google's billing month in every scanned
+  project, for example `⇅ Transfer Dec: $110.88 validated + ~$5.55 estimated`.
+  - First it estimates: Google's live traffic counters (Cloud Monitoring) times Google's list prices,
+    every 10 minutes. It counts traffic to the internet (other clouds, such as Nebius, included)
+    from buckets and boxes, and box traffic between regions. An estimate starts with `~`.
+  - Then it validates: with the billing export set, the billed cost of each transfer line replaces
+    the estimate up to the newest bill line (a few hours to a day behind), and the estimate covers
+    only the time after it. Traffic between zones, and a box that reads a bucket in another region,
+    show only once validated.
+  - The line turns amber, and the estimate reads `+` (at least that much), when a project's
+    counters could not be read or some traffic has no list price. Hover for the GiB and dollars of
+    each kind.
 - Optional spend windows and per-user leaderboard, from the audit logs: a box stops counting at a
   stop or preemption and again from a restart.
 - A status pill reads GCP LIVE, STALE (the last refresh did not finish), GCP OFFLINE, NO PROJECTS,

@@ -19,6 +19,7 @@ mod pending;
 mod pricing;
 mod provisioning;
 mod settings;
+mod transfer;
 mod tray;
 mod updater;
 mod windows;
@@ -255,6 +256,31 @@ fn sign_in(app: AppHandle) {
     }
     // The widget clears this banner itself once a poll succeeds (see SIGN_IN_HINT in app.js).
     let _ = app.emit("provision_status", SIGN_IN_HINT);
+}
+
+/// Sign in to Nebius from the status pill: the CLI's browser sign-in (in WSL on Windows), its page
+/// opened here, then a poll so the error clears. The CLI waits up to 10 min for the browser.
+#[tauri::command]
+async fn nebius_sign_in(app: AppHandle) {
+    static BUSY: AtomicBool = AtomicBool::new(false);
+    let say = |m: String| {
+        let _ = app.emit("provision_status", m);
+    };
+    if BUSY.swap(true, Ordering::SeqCst) {
+        return say("Nebius sign-in is already open: finish it in your browser".into()); // a second click
+    }
+    let opened = |url: &str| {
+        open_url(url);
+        say("Nebius sign-in: finish it in the browser page that opened".into());
+    };
+    match nebius::sign_in(opened).await {
+        Ok(()) => {
+            say("Nebius: signed in".into());
+            app.state::<AppState>().wake.notify_one();
+        }
+        Err(e) => say(format!("Nebius sign-in failed: {e}")),
+    }
+    BUSY.store(false, Ordering::SeqCst);
 }
 
 /// `argv` as one terminal line; None, so nothing runs, unless every char is in the allowlist (as
@@ -2413,12 +2439,14 @@ fn open_cud_console() {
     open_url("https://console.cloud.google.com/compute/commitments");
 }
 
-/// Open a URL in the default browser (the webview has no opener plugin). Callers pass fixed URLs only.
+/// Open a URL in the default browser (the webview has no opener plugin). Callers pass fixed URLs, or
+/// the Nebius sign-in page (nebius::sign_in_link). Windows: url.dll hands it to the shell as one
+/// argument; `cmd /C start` would cut a link at its first `&` and run the rest as commands.
 fn open_url(url: &str) {
     #[cfg(target_os = "macos")]
     let _ = std::process::Command::new("/usr/bin/open").arg(url).spawn();
     #[cfg(target_os = "windows")]
-    let _ = std::process::Command::new("cmd").args(["/C", "start", "", url]).spawn();
+    let _ = std::process::Command::new("rundll32.exe").args(["url.dll,FileProtocolHandler", url]).spawn();
     #[cfg(all(not(target_os = "macos"), not(target_os = "windows")))]
     let _ = std::process::Command::new("xdg-open").arg(url).spawn();
 }
@@ -2926,6 +2954,7 @@ pub fn run() {
             set_widget_opacity,
             set_widget_width,
             sign_in,
+            nebius_sign_in,
             provision_gpus,
             machine_name,
             offered_zones,

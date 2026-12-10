@@ -90,12 +90,17 @@ function utilCell(label, v) {
 // ---------- status line ----------
 function statusLine(s) {
   if (noProjects(s)) return { text: "NO PROJECTS", color: "var(--amber)", help: "No GCP projects to scan yet. Add them in Settings › Connection." };
-  if (s.error) return { text: "GCP OFFLINE", color: "var(--red)", fix: isAuthLike(s.error) ? "sign_in" : null, help: errorHelp(s.error) };
+  if (s.error) return { text: "GCP OFFLINE", color: "var(--red)", fix: isAuthLike(s.error) ? "sign_in" : null, fixTip: "Click to run gcloud auth login.", help: errorHelp(s.error) };
   // A wedged pass leaves real numbers on screen that are no longer true — say so rather than let
   // the pill keep claiming LIVE (lib.rs POLL_DEADLINE).
   if (s.stale) return { text: "STALE", color: "var(--amber)", help: "A refresh has not come back for over 150s, so these numbers are older than one poll — the machine type, IP and rate may all belong to a box that is gone. Retrying every " + boot.refresh + "s." };
   const pe = s.projectErrors || [];
-  if (pe.length) return { text: pe.length + (pe.length > 1 ? " PROJECTS" : " PROJECT") + " FAILED", color: "var(--amber)", help: pe.join("\n") + "\n\nBoxes from the other projects are shown." };
+  if (pe.length) {
+    // A signed-out Nebius CLI: the pill runs its sign-in (nebius.rs SIGN_IN_NEEDED).
+    const nebius = pe.some((e) => e.includes("Nebius sign-in needed"));
+    return { text: pe.length + (pe.length > 1 ? " PROJECTS" : " PROJECT") + " FAILED", color: "var(--amber)", fix: nebius ? "nebius_sign_in" : null,
+             fixTip: "Click to sign in to Nebius: its sign-in page opens in your browser.", help: pe.join("\n") + "\n\nBoxes from the other projects are shown." };
+  }
   if (s.billingFailed) return { text: "BILLING FAILED", color: "var(--amber)", help: "Your required BigQuery billing export query failed, so accrued windows show GPU-hours of usage instead of dollars. Check the billing table / permissions in Settings." };
   // Only warn about undercounted accrued spend if the user is actually showing it (accrued-spend
   // grid / leaderboard are opt-in, off by default).
@@ -123,7 +128,7 @@ function render() {
   // Every place that NAMES a re-auth also runs it: a pill that only describes the fix makes the
   // user retype a command the app can launch.
   const pill = document.getElementById("pill");
-  pill.dataset.tip = sl.fix ? sl.help + "\n\nClick to run gcloud auth login." : sl.help;   // sign_in runs it
+  pill.dataset.tip = sl.fix ? sl.help + "\n\n" + sl.fixTip : sl.help;
   pill.classList.toggle("clickable", !!sl.fix);
   pill.onclick = sl.fix ? () => invoke(sl.fix).catch(() => {}) : null;
   document.getElementById("title").dataset.tip = "GCPilot v" + boot.version + (boot.orgName ? " · " + boot.orgName : "") + " — live GPU spend & utilization on GCP and Nebius. Right-click for the menu.";
@@ -184,6 +189,7 @@ function liveBody(s, rows, alerting, warn) {
       <span class="gpucount">${s.gpus} GPU's</span>
     </div>
     ${idleDiskLine(s)}
+    ${transferLine(s)}
     ${alertRows()}
     ${pendingRows()}
     <div class="rows ${listExpanded && rows.length * 24 > 600 ? "scroll" : ""}">${rowsHtml || ""}</div>
@@ -209,6 +215,51 @@ function idleDiskLine(s) {
     )
     .join("\n");
   return `<div class="idledisks" data-tip="Billing with nothing running on them — a stopped box keeps its boot disk, and autoDelete only fires on DELETE.\n\n${esc(tip)}\n\nDelete them in the console once you are sure the data is safe.">💾 ${disks.length} idle disk${disks.length > 1 ? "s" : ""} · ${size}</div>`;
+}
+
+// The billing month's paid data transfer: the widget line, its hover text, and whether something is
+// missing (amber). Transfer.swift's summary writes the same words; both self-checks hold the same text.
+function transferSummary(t) {
+  const sum = (parts) => parts.reduce((a, p) => a + p.usd, 0);
+  const num = (v, places) => v.toLocaleString("en-US", { minimumFractionDigits: places, maximumFractionDigits: places });
+  const usd = (v) => "$" + num(v, 2); // cents: a transfer bill is often a few dollars
+  const labels = { internet: "To the internet", regions: "Between regions", zones: "Between zones", other: "Other (CDN, Interconnect, snapshots)" };
+  const rows = (parts, mark) => {
+    const shown = parts.filter((p) => p.gib > 0 || p.usd > 0);
+    return shown.length ? shown.map((p) => `  ${labels[p.kind] || p.kind}: ${num(p.gib, 1)} GiB · ${mark}${usd(p.usd)}`).join("\n") : "  none";
+  };
+  const low = t.unpriced || t.unread.length > 0;
+  const est = `~${usd(sum(t.estimated))}${low ? "+" : ""} estimated`;
+  const line =
+    `⇅ Transfer ${t.month}: ` +
+    (t.billing === "" ? `${usd(sum(t.validated))} validated + ${est}` : `${est} · ${t.billing === "off" ? "not validated" : "validation failed"}`);
+  const when = (secs) => {
+    const d = new Date(secs * 1000), two = (n) => String(n).padStart(2, "0");
+    const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    return `${months[d.getMonth()]} ${d.getDate()}, ${two(d.getHours())}:${two(d.getMinutes())}`;
+  };
+  const tip = [
+    `Paid data transfer in Google's billing month (${t.month}), in every scanned project.`,
+    "First it estimates: Google's live traffic counters (Cloud Monitoring) times Google's list prices, read every 10 minutes.\n" +
+      "Then it validates: the billing export's billed cost replaces the estimate, up to its newest bill line (a few hours to a day behind).",
+  ];
+  if (t.billing === "") tip.push(`Validated, from the billing export${t.validatedTo != null ? `, through ${when(t.validatedTo)}` : ""}:\n${rows(t.validated, "")}`);
+  else if (t.billing === "off") tip.push("Not validated: no billing export is set (Settings › Cloud Billing export).");
+  else tip.push("Not validated: the billing export query failed, so this is the estimate only.");
+  tip.push((t.billing === "" && t.validatedTo != null ? "Estimated, since then:\n" : "Estimated, since the month began:\n") + rows(t.estimated, "~"));
+  tip.push(
+    "The estimate counts traffic to the internet (other clouds, such as Nebius, included) and between regions. " +
+      "Traffic between zones, and a box that reads a bucket in another region, show only once validated.",
+  );
+  if (t.unread.length) tip.push(`Counters not read in ${t.unread.join(", ")} (Cloud Monitoring refused or failed; tried again in 10 minutes), so the estimate is low.`);
+  if (t.unpriced) tip.push("Some traffic has no list price (the price list was not read, or it has no such route), so the estimate is low.");
+  return { line, tip: tip.join("\n\n"), warn: low || t.billing === "failed" };
+}
+
+function transferLine(s) {
+  if (!s.transfer) return "";
+  const { line, tip, warn } = transferSummary(s.transfer);
+  return `<div class="transfer${warn ? " warn" : ""}" data-tip="${esc(tip)}">${esc(line)}</div>`;
 }
 
 function alertRows() {

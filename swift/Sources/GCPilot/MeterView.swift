@@ -273,6 +273,7 @@ struct MeterView: View {
 
                 VStack(spacing: 4) {
                     idleDiskLine
+                    transferLine
                     alertRows
                     pendingRows
                     if model.listExpanded && CGFloat(snap.rows.count) * MeterLayout.rowH > MeterLayout.rowsCap {
@@ -425,6 +426,20 @@ struct MeterView: View {
             .hoverTip("\(p.name) — \(pendingKind(p)), \(p.bootGB)GB disk.\n\nStatus: \(p.status)\n\nRequested "
                   + "\(upTimeString(Date().timeIntervalSince(p.submittedAt))) ago.\n\n"
                   + "Click ✕ to \(p.failed ? "dismiss" : "cancel") this request.")
+        }
+    }
+
+    /// The billing month's paid data transfer: validated dollars, then the estimate after them.
+    @ViewBuilder private var transferLine: some View {
+        if let s = snap.windows.transfer?.summary {
+            HStack(spacing: 4) {
+                Text(s.line)
+                    .font(.system(size: 11, design: .monospaced))
+                    .foregroundColor(s.warn ? amber : .secondary)
+                    .fixedSize(horizontal: false, vertical: true)   // a long line wraps at a space, never shrinks or cuts
+                Spacer()
+            }
+            .hoverTip(s.tip)
         }
     }
 

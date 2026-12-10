@@ -90,6 +90,7 @@ actor GCPClient {
     private var catalogCache: (cat: SkyCatalog?, at: Date)?
     private var billingCache: (prices: BillingCatalog.GPUPrices?, at: Date, complete: Bool)?
     private var billingGPU: BillingCatalog.GPUPrices?   // live GPU prices for the current pass; nil = use SkyPilot
+    private var transferPrices: (prices: Transfer.Prices?, at: Date)?   // Cloud Storage's transfer prices; nil = failed
 
     /// Parsed price catalog, memoized so we don't re-read/parse the whole CSV on every
     /// poll or re-probe the CDN on the live() critical path. Refresh every 6h when we
@@ -119,6 +120,18 @@ actor GCPClient {
         }
         billingGPU = r?.prices
         billingCache = (r?.prices, Date(), r?.complete ?? false)
+    }
+
+    /// Cloud Storage's transfer prices, 6h TTL (10min after a failure). A viewer SA key may not read the
+    /// price list, so a failed SA read tries the gcloud login, as refreshBilling does.
+    private func refreshTransferPrices(token: String) async -> Transfer.Prices? {
+        if let c = transferPrices, Date().timeIntervalSince(c.at) < (c.prices == nil ? 600 : 6 * 3600) { return c.prices }
+        var p = await Transfer.prices(token: token)
+        if p == nil, (try? await ServiceAccount.load()) != nil, let g = try? await gcloudTokenRaw() {
+            p = await Transfer.prices(token: g)
+        }
+        transferPrices = (p, Date())
+        return p
     }
 
     /// Fast pass, with a one-shot auth retry: a cached token that GCP later rejects (401/403
@@ -213,7 +226,7 @@ actor GCPClient {
     }
 
     /// Slow pass — accrued cost per window from a year of audit-log history + current
-    /// uptime. Run after live() so the widget shows immediately.
+    /// uptime, and this month's data transfer. Run after live() so the widget shows immediately.
     func windows() async throws -> Windows {
         let token = try await accessToken()
         await refreshBilling(token: token)
@@ -234,7 +247,10 @@ actor GCPClient {
             w.costIncomplete = incomplete
             return w
         }
-        let auditW = reconstruct(priced: true)
+        var moved: Transfer?   // no project, no counters to read: no line, rather than a $0 that reads as measured
+        if !Settings.projectIDs.isEmpty { moved = await Transfer.month(token: token, prices: await refreshTransferPrices(token: token)) }
+        var auditW = reconstruct(priced: true)
+        auditW.transfer = moved
         guard Settings.billingEnabled else { return auditW }
 
         // Billing-exact path (Cloud Billing export to BigQuery) — override the grid/board
@@ -243,12 +259,14 @@ actor GCPClient {
                                          projects: Settings.projectIDs, prefix: lastPrefix, token: token) {
             w.costIntervals = auditW.costIntervals
             w.costIncomplete = incomplete
+            w.transfer = moved
             return w
         }
         // The user REQUIRED billing but it failed — don't pass reconstructed estimates off
         // as exact dollars; show GPU-hours of usage instead and flag it.
         var w = reconstruct(priced: false)
         w.billingFailed = true
+        w.transfer = moved
         return w
     }
 

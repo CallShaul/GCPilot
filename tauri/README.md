@@ -128,6 +128,7 @@ tauri/
       ├─ pricing.rs         # SkyPilot catalog (money-critical)
       ├─ billing.rs         # BigQuery billing export (money-critical)
       ├─ billing_catalog.rs # Cloud Billing SKUs (money-critical)
+      ├─ transfer.rs        # data transfer: the estimate, then the bill (money-critical)
       ├─ windows.rs         # accrued-cost windows and leaderboard
       ├─ provisioning.rs    # gcloud create / delete, capacity advice, quotas
       ├─ pending.rs         # creates in progress

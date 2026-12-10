@@ -126,33 +126,141 @@ const WEDGED: u64 = 3600;
 /// What the CLI prints when it needs a new sign-in (none was made, or the last one expired). It then
 /// waits for that sign-in up to --auth-timeout, 15 min by default.
 const SIGN_IN_PROMPT: &str = "To complete the authentication process";
+/// What the CLI prints when it has no profile yet (exit 4): "To configure nebius, run: $ nebius profile create".
+const NO_PROFILE: &str = "nebius profile create";
 /// How long the token check waits for a sign-in: signed out, it fails after exactly this.
 const TOKEN_WAIT: &str = "3s";
+/// The error a signed-out (or never set up) CLI reads as; app.js offers the sign-in on it.
+pub const SIGN_IN_NEEDED: &str = "Nebius sign-in needed — click the status pill to sign in";
+
+/// The program that runs the nebius CLI, and the words before the CLI's own. Nebius publishes no
+/// Windows build (its install.sh knows linux and darwin), so on Windows the Linux CLI runs in WSL.
+async fn program() -> Result<(String, Vec<String>), String> {
+    #[cfg(not(windows))]
+    {
+        crate::auth::tool_find(&["nebius"]).map(|exe| (exe, vec![])).ok_or_else(|| "nebius CLI not installed".to_string())
+    }
+    #[cfg(windows)]
+    {
+        in_wsl().await
+    }
+}
+
+/// Where the Nebius installer (~/.nebius/bin) and packages put the CLI. `wsl -e` runs a program with no
+/// shell, so no profile has put it on PATH. No double quote in it: wsl.exe gets it as one argument.
+#[cfg(any(windows, test))] // test: type-checked on every machine, run only on Windows
+const FIND_IN_WSL: &str = "for p in $HOME/.nebius/bin/nebius /usr/local/bin/nebius /usr/bin/nebius; do [ -x $p ] && echo $p && exit 0; done; echo none";
+
+/// `wsl.exe -e <the CLI's path in WSL>`. The path is kept once found; a CLI not found yet is looked for
+/// again on the next call, so one installed meanwhile is picked up.
+#[cfg(any(windows, test))]
+#[cfg_attr(not(windows), allow(dead_code))]
+async fn in_wsl() -> Result<(String, Vec<String>), String> {
+    static PATH: Mutex<Option<String>> = Mutex::new(None);
+    const NO_WSL: &str = "Nebius on Windows runs in WSL: run wsl --install in PowerShell, then install the nebius CLI in WSL";
+    let wsl = crate::auth::tool_find(&["wsl.exe"]).ok_or_else(|| NO_WSL.to_string())?;
+    let known = PATH.lock().unwrap().clone();
+    let path = match known {
+        Some(p) => p,
+        None => match crate::auth::run(&wsl, &["-e", "sh", "-c", FIND_IN_WSL], Some(60)).await {
+            (0, out, _) if out.trim() == "none" => {
+                // The page, not the installer's URL: a banner breaks that long URL inside a word.
+                return Err("nebius CLI not installed in WSL: in WSL, run the installer from docs.nebius.com/cli/install".into())
+            }
+            (0, out, _) if out.trim().starts_with('/') => {
+                *PATH.lock().unwrap() = Some(out.trim().to_string());
+                out.trim().to_string()
+            }
+            (_, out, err) => return Err(format!("{NO_WSL} ({})", cli_error(&(err + &out)))),
+        },
+    };
+    Ok((wsl, vec!["-e".into(), path]))
+}
 
 /// Run the nebius CLI (never opening a browser to log in), killed after `secs`: its stdout, or its
 /// error. As run_gcloud. A token check comes first: signed out, every call would wait for the sign-in
 /// until killed, the list holding up each refresh by its 60 s.
 async fn cli(args: &[&str], secs: u64) -> Result<String, String> {
-    let exe = crate::auth::tool_find(if cfg!(windows) { &["nebius.exe"] } else { &["nebius"] })
-        .ok_or_else(|| "nebius CLI not installed".to_string())?;
-    run(&exe, &["iam", "get-access-token", "--auth-timeout", TOKEN_WAIT], 30).await?; // the token itself is dropped
-    run(&exe, args, secs).await
+    let (exe, pre) = program().await?;
+    run(&exe, &pre, &["iam", "get-access-token", "--auth-timeout", TOKEN_WAIT], 30).await?; // the token itself is dropped
+    run(&exe, &pre, args, secs).await
 }
 
-async fn run(exe: &str, args: &[&str], secs: u64) -> Result<String, String> {
-    let argv: Vec<&str> = args.iter().copied().chain(["--no-browser"]).collect();
-    match crate::auth::run(exe, &argv, Some(secs)).await {
+/// `pre`, then `args`, then --no-browser: the CLI prints its sign-in link instead of opening a browser.
+fn argv<'a>(pre: &'a [String], args: &[&'a str]) -> Vec<&'a str> {
+    pre.iter().map(String::as_str).chain(args.iter().copied()).chain(["--no-browser"]).collect()
+}
+
+async fn run(exe: &str, pre: &[String], args: &[&str], secs: u64) -> Result<String, String> {
+    match crate::auth::run(exe, &argv(pre, args), Some(secs)).await {
         (0, out, _) => Ok(out),
         (_, _, err) => Err(cli_error(&err)),
     }
 }
 
-/// The CLI's error as GCPilot shows it: its first 240 characters, or what to run to sign in again.
+/// The CLI's error as GCPilot shows it: its first 240 characters, or that a sign-in is needed.
 fn cli_error(err: &str) -> String {
-    if err.contains(SIGN_IN_PROMPT) {
-        return "Nebius sign-in needed — run: nebius iam whoami".into() // it opens the sign-in page;
+    let err = err.replace('\0', ""); // wsl.exe writes its own messages in UTF-16
+    if err.contains(SIGN_IN_PROMPT) || err.contains(NO_PROFILE) {
+        return SIGN_IN_NEEDED.into();
     }
     err.trim().chars().take(240).collect()
+}
+
+/// The sign-in page's link on a line of the CLI's output. Only a Nebius sign-in page is ever opened.
+fn sign_in_link(line: &str) -> Option<&str> {
+    let i = line.find("https://auth.nebius.com/")?;
+    line[i..].split_whitespace().next()
+}
+
+/// Sign in to Nebius: the CLI's own browser sign-in, its link handed to `open`. A machine with no
+/// Nebius profile gets one first, signing in through auth.nebius.com as `nebius profile create`
+/// offers. The CLI then waits for the browser's answer on 127.0.0.1 (in WSL, reached through WSL's
+/// localhost forwarding), up to 10 min. Ok once it holds a token.
+pub async fn sign_in(open: impl Fn(&str)) -> Result<(), String> {
+    use std::process::Stdio;
+    use tokio::io::AsyncBufReadExt;
+    let (exe, pre) = program().await?;
+    let (rc, _, err) = crate::auth::run(&exe, &argv(&pre, &["iam", "get-access-token", "--auth-timeout", TOKEN_WAIT]), Some(30)).await;
+    if rc == 0 {
+        return Ok(()); // signed in already
+    }
+    if err.contains(NO_PROFILE) {
+        let new = ["profile", "create", "default", "--endpoint", "api.nebius.cloud", "--federation-endpoint", "auth.nebius.com", "--skip-auth"];
+        let (rc, _, err) = crate::auth::run(&exe, &argv(&pre, &new), Some(60)).await;
+        if rc != 0 {
+            return Err(format!("no Nebius profile, and making one failed: {}", cli_error(&err)));
+        }
+    }
+    let mut cmd = tokio::process::Command::new(&exe);
+    // stdout (the token) is never read; stderr carries the link.
+    cmd.args(argv(&pre, &["iam", "get-access-token", "--auth-timeout", "10m"]))
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::piped())
+        .kill_on_drop(true);
+    crate::auth::apply_tool_env(&mut cmd);
+    let mut child = cmd.spawn().map_err(|e| e.to_string())?;
+    let mut lines = tokio::io::BufReader::new(child.stderr.take().ok_or("no stderr")?).lines();
+    let watch = async {
+        let (mut opened, mut rest) = (false, String::new());
+        while let Ok(Some(line)) = lines.next_line().await {
+            match sign_in_link(&line) {
+                Some(url) if !opened => {
+                    open(url);
+                    opened = true;
+                }
+                _ => rest.push_str(&format!("{line}\n")),
+            }
+        }
+        (child.wait().await.ok().is_some_and(|s| s.success()), opened, rest)
+    };
+    match tokio::time::timeout(Duration::from_secs(660), watch).await {
+        Ok((true, _, _)) => Ok(()),
+        Ok((false, false, rest)) => Err(cli_error(&rest)),
+        Ok((false, true, rest)) => Err(format!("not finished in the browser: {}", cli_error(&rest))),
+        Err(_) => Err("not finished in the browser within 10 min".into()),
+    }
 }
 
 /// The running boxes of Nebius project `project`, which is in `region`.
@@ -317,12 +425,31 @@ mod tests {
     }
 
     #[test]
-    fn an_expired_sign_in_reads_as_what_to_run() {
+    fn an_expired_sign_in_reads_as_sign_in_needed() {
         // The CLI's stderr when signed out (0.12.316, 2026-12-09), the link cut.
         let err = "To complete the authentication process, open the following link in your browser: https://auth.nebius.com/oauth2/authorize?client_id=nebius-cli\nError: get auth data on the client: get from wrapped tokener: authorize: get code: context deadline exceeded\n";
-        assert_eq!(cli_error(err), "Nebius sign-in needed — run: nebius iam whoami");
+        assert_eq!(cli_error(err), SIGN_IN_NEEDED);
+        // With no profile yet (0.12.318, 2026-12-10, exit 4): the same sign-in makes one.
+        let none = "Error: missing configuration: open /root/.nebius/config.yaml: no such file or directory\nTo configure nebius, run:\n\t$ nebius profile create\n";
+        assert_eq!(cli_error(none), SIGN_IN_NEEDED);
+        // app.js offers the sign-in on this text.
+        assert!(include_str!("../../src/app.js").contains(&format!("e.includes(\"{}\")", SIGN_IN_NEEDED.split(" —").next().unwrap())));
         assert_eq!(cli_error("  Error: not found\n"), "Error: not found");
         assert_eq!(cli_error(&"x".repeat(300)).len(), 240);
+        // wsl.exe's own messages come in UTF-16: read as UTF-8, a NUL follows every letter.
+        assert_eq!(cli_error("W\0S\0L\0 \0o\0f\0f\0"), "WSL off");
+    }
+
+    /// The sign-in line as the CLI prints it (0.12.318, 2026-12-10, state and challenge cut): the link
+    /// alone, and nothing from a line without a Nebius sign-in page.
+    #[test]
+    fn the_sign_in_link_is_read_from_the_cli_line() {
+        let line = "To complete the authentication process, open the following link in your browser: https://auth.nebius.com/oauth2/authorize?client_id=nebius-cli&code_challenge=X&code_challenge_method=S256&redirect_uri=http%3A%2F%2F127.0.0.1%3A53118&response_type=code&scope=openid&state=X";
+        assert_eq!(sign_in_link(line), Some("https://auth.nebius.com/oauth2/authorize?client_id=nebius-cli&code_challenge=X&code_challenge_method=S256&redirect_uri=http%3A%2F%2F127.0.0.1%3A53118&response_type=code&scope=openid&state=X"));
+        assert_eq!(sign_in_link("open https://evil.example/login now"), None);
+        let pre = vec!["-e".to_string(), "/root/.nebius/bin/nebius".to_string()];
+        assert_eq!(argv(&pre, &["iam", "whoami"]), ["-e", "/root/.nebius/bin/nebius", "iam", "whoami", "--no-browser"]);
+        assert_eq!(argv(&[], &["iam", "whoami"]), ["iam", "whoami", "--no-browser"]);
     }
 
     #[test]

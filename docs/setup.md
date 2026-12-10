@@ -127,6 +127,7 @@ capacity and quota checks) runs as gcloud's active account.
 | GPU utilization, power and temperature, history plots | Monitoring Viewer (`roles/monitoring.viewer`) on the scanned projects |
 | Spend windows, leaderboard, usage plot, commitment advisor (Admin Activity and System Event audit logs) | Logs Viewer (`roles/logging.viewer`) on the scanned projects |
 | Live GPU prices (`useBillingCatalog`) | No role (the catalog is public). The Cloud Billing API (`cloudbilling.googleapis.com`) must be enabled: on the service-account key's project when a key is set. Otherwise the app keeps the SkyPilot prices |
+| Data-transfer estimate | Monitoring Viewer on the scanned projects (as for GPU utilization), and the Cloud Billing API enabled, as for live GPU prices (the transfer prices come from the Cloud Storage price list). Its validation uses the billing export's roles (next row) |
 | Billing-exact spend | BigQuery Job User (`roles/bigquery.jobUser`) on `billingProject` (empty = the table's project), BigQuery Data Viewer (`roles/bigquery.dataViewer`) on the export dataset |
 | Create and close boxes, idle auto-close, swaps | Compute Instance Admin (v1) (`roles/compute.instanceAdmin.v1`) on the provisioning project (and on any scanned project whose boxes you close), and Service Account User (`roles/iam.serviceAccountUser`) on the box's service account (the default compute one when `provisionServiceAccount` is empty). The box gets the `cloud-platform` scope, so its service account's roles are all that limit it |
 | A subnet in a shared-VPC host (`provisionSubnetProject`) | Compute Network User (`roles/compute.networkUser`) on the host project |
@@ -168,21 +169,30 @@ there and fill it in.
 GCPilot can also price, list, create and close spot GPU boxes on Nebius AI Cloud, beside GCP. It is
 off until `nebiusProjects` is set.
 
-1. Install the [Nebius CLI](https://docs.nebius.com/cli/install) and sign in
-   ([configure](https://docs.nebius.com/cli/configure)).
-2. Set `nebiusProjects` in the settings file (the Settings window has no field for it yet): one
+1. Install the [Nebius CLI](https://docs.nebius.com/cli/install). Nebius has no Windows build, so
+   on Windows 11 install WSL first (`wsl --install` in PowerShell, then restart), and run the
+   installer inside WSL: `curl -sSL https://storage.eu-north1.nebius.cloud/cli/install.sh | bash`.
+   The Windows app runs that CLI through WSL (`~/.nebius/bin/nebius`).
+2. Sign in. In the Tauri app (the Windows app), click the status pill when it shows
+   `Nebius sign-in needed`: the app starts the CLI's sign-in and opens Nebius's sign-in page in
+   your browser, and it makes a Nebius profile first when there is none. In the Mac app, run
+   `nebius profile create` once ([configure](https://docs.nebius.com/cli/configure)).
+3. Set `nebiusProjects` in the settings file (the Settings window has no field for it yet): one
    `region=project-id` entry per Nebius region, comma or space separated, e.g.
    `"eu-north1=project-e00example, us-central1=project-e00example2"`.
 
 How it works:
 
-- **Tested:** both apps have run every step on a Nebius account (2026-12-09): Google sign-in,
-  prices, the box list, and the create, GPU probe over SSH and close of a 1×H100 spot box. A new box
-  answered SSH about 40 s after its create returned, so its first GPU reading comes on a later
-  refresh.
+- **Tested:** both apps have run every step on a Nebius account on macOS (2026-12-09): Google
+  sign-in, prices, the box list, and the create, GPU probe over SSH and close of a 1×H100 spot box. A
+  new box answered SSH about 40 s after its create returned, so its first GPU reading comes on a later
+  refresh. The Windows path through WSL has not run on a Windows machine yet.
 - **Sign-in:** GCPilot runs the Nebius CLI as it runs gcloud, with `--no-browser`. A Nebius access
-  token lasts 12 hours (Nebius docs). When the CLI needs a new sign-in, the widget shows
-  `Nebius sign-in needed — run: nebius iam whoami`, and that command opens the sign-in page.
+  token lasts 12 hours (Nebius docs). When the CLI needs a new sign-in, the status pill names the
+  Nebius project with `Nebius sign-in needed`. In the Tauri app, a click on the pill signs in;
+  the Mac app says `run: nebius iam whoami`, a command that opens the sign-in page. On Windows, the
+  browser hands the sign-in back to the CLI on `127.0.0.1`, which reaches it inside WSL through WSL's
+  localhost forwarding (on by default in WSL 2).
 - **Projects and permissions:** a Nebius project lives in one region. A member of the tenant's
   viewers group can list and price only: creating a box needs a group that may create instances,
   such as editors or admins.

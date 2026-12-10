@@ -448,7 +448,7 @@ pub async fn run_gcloud<S: AsRef<str>>(args: &[S], secs: u64) -> (bool, String) 
 /// usual tool dirs to PATH and pin CLOUDSDK_PYTHON to a compatible interpreter (skipping the
 /// system 3.9). Mirrors the Swift app's Exec.toolEnv. On Windows: no console window per call.
 #[cfg(unix)]
-fn apply_tool_env(cmd: &mut tokio::process::Command) {
+pub(crate) fn apply_tool_env(cmd: &mut tokio::process::Command) {
     let base = std::env::var("PATH").unwrap_or_default();
     cmd.env("PATH", format!("/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:{}", base));
     if std::env::var_os("CLOUDSDK_PYTHON").is_none() {
@@ -468,7 +468,7 @@ fn apply_tool_env(cmd: &mut tokio::process::Command) {
     }
 }
 #[cfg(windows)]
-fn apply_tool_env(cmd: &mut tokio::process::Command) {
+pub(crate) fn apply_tool_env(cmd: &mut tokio::process::Command) {
     cmd.creation_flags(0x0800_0000); // CREATE_NO_WINDOW: a GUI app's console child would flash one
 }
 

@@ -53,4 +53,21 @@ vm.runInContext(`boot = { ...boot, alertThreshold: 0 };
 const twin = (zone) => widget.rowHtml({ name: "a-h100-8g-x", zone, project: "p", gpuStats: [], label: "8×H100", region: "r", ageSeconds: 60, hr: 1 }, 0);
 assert.match(twin("us-east1-b"), /closing…/, "the box being closed reads closing");
 assert.doesNotMatch(twin("us-west1-a"), /closing…/, "its twin in another zone does not");
+// The data-transfer line: the same words as Transfer.swift's summary (its transferDemo holds the same text).
+const part = (kind, gib, usd) => ({ kind, gib, usd });
+const moved = widget.transferSummary({ month: "Dec", billing: "", validatedTo: 100, unread: [], unpriced: false,
+  validated: [part("internet", 1024, 110.88), part("regions", 99, 0)], estimated: [part("internet", 50, 5.5), part("regions", 2, 0.05)] });
+assert.equal(moved.line, "⇅ Transfer Dec: $110.88 validated + ~$5.55 estimated");
+assert.ok(!moved.warn && moved.tip.includes("First it estimates") && moved.tip.includes("Then it validates"));
+assert.ok(moved.tip.includes("  To the internet: 1,024.0 GiB · $110.88\n  Between regions: 99.0 GiB · $0.00"));
+assert.ok(moved.tip.includes("Estimated, since then:\n  To the internet: 50.0 GiB · ~$5.50\n  Between regions: 2.0 GiB · ~$0.05"));
+const unchecked = widget.transferSummary({ month: "Dec", billing: "off", validatedTo: null, unread: ["p"], unpriced: true,
+  validated: [], estimated: [part("internet", 5, 0), part("regions", 0, 0)] });
+assert.equal(unchecked.line, "⇅ Transfer Dec: ~$0.00+ estimated · not validated");
+assert.ok(unchecked.warn && unchecked.tip.includes("Estimated, since the month began:\n  To the internet: 5.0 GiB · ~$0.00"));
+assert.ok(unchecked.tip.includes("Counters not read in p"));
+// A signed-out Nebius CLI (nebius.rs SIGN_IN_NEEDED, as client.rs names the project) makes the pill run its sign-in.
+const pill = (pe) => widget.statusLine({ projectErrors: pe, rows: [] });
+assert.equal(pill(["Nebius project p-1: Nebius sign-in needed — click the status pill to sign in"]).fix, "nebius_sign_in");
+assert.equal(pill(["project q: HTTP 403"]).fix, null, "another failure offers no sign-in");
 console.log("frontend selfcheck passed");

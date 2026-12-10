@@ -24,7 +24,7 @@ fn iso8601(dt: DateTime<Utc>) -> String {
     dt.to_rfc3339_opts(SecondsFormat::Secs, true)
 }
 
-fn iso8601_from_epoch(secs: i64) -> String {
+pub(crate) fn iso8601_from_epoch(secs: i64) -> String {
     DateTime::<Utc>::from_timestamp(secs, 0)
         .map(iso8601)
         .unwrap_or_default()
@@ -419,17 +419,23 @@ fn point_value(v: &Value) -> Option<f64> {
 
 /// The timeSeries a Monitoring query returns; empty on any failure (best-effort).
 async fn time_series(token: &str, project: &str, query: &[(&str, &str)]) -> Vec<Value> {
+    read_series(token, project, query).await.unwrap_or_default()
+}
+
+/// The timeSeries a Monitoring query returns, None when the read failed (a query that matches
+/// nothing answers 200 with no `timeSeries`: an empty list).
+pub(crate) async fn read_series(token: &str, project: &str, query: &[(&str, &str)]) -> Option<Vec<Value>> {
     let url = format!("https://monitoring.googleapis.com/v3/projects/{project}/timeSeries");
-    let Ok(resp) = http().get(&url).bearer_auth(token).query(query).send().await else { return vec![] };
+    let resp = http().get(&url).bearer_auth(token).query(query).send().await.ok()?;
     if resp.status().as_u16() != 200 {
-        return vec![];
+        return None;
     }
-    match resp.json::<Value>().await {
-        Ok(Value::Object(mut root)) => match root.remove("timeSeries") {
-            Some(Value::Array(ts)) => ts,
-            _ => vec![],
+    match resp.json::<Value>().await.ok()? {
+        Value::Object(mut root) => match root.remove("timeSeries") {
+            Some(Value::Array(ts)) => Some(ts),
+            _ => Some(vec![]),
         },
-        _ => vec![],
+        _ => None,
     }
 }
 

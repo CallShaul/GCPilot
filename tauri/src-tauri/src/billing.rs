@@ -41,7 +41,73 @@ FROM line
 GROUP BY name"
     );
     let rows = query(&sql, project, token).await?;
-    Some(bucket(&rows, &prefix.to_lowercase()))
+    Some(bucket(&box_costs(&rows), &prefix.to_lowercase()))
+}
+
+/// One group of this billing month's bill lines: a service's lines of one transfer kind ("internet",
+/// "regions", "zones", "other"), or its other lines ("none"), with how far they reach.
+#[derive(Clone, Debug, PartialEq)]
+pub struct TransferLine {
+    pub service: String,
+    pub kind: String,
+    pub gib: f64,
+    pub usd: f64,
+    /// usage_end_time of the newest line, epoch seconds.
+    pub last: i64,
+}
+
+/// What picks a data-transfer line out of the bill by its SKU name, and its kind. Transfer.swift holds
+/// the same patterns, and its transferDemo runs them on real SKU names. Checked against the whole
+/// price lists of Compute Engine and Cloud Storage on 2026-12-10: every paid transfer SKU is picked.
+/// FREE drops the ones priced $0 there: ingress ("Data Transfer In from/to/via", not Interconnect's
+/// paid "Data Transfer in <place>"), transfer inside a zone, and transfer to Google services.
+pub const PICK: &str = r"(?i)data transfer|egress|download|inter[ -]?region|inter[ -]?zone|cache fill|replication within";
+pub const FREE: &str = r"(?i)data transfer in( from| to| via|$)|intra[ -]?zone|to google services";
+pub const INTERNET: &str = r"(?i)internet|^download (worldwide|apac|australia|china)";
+pub const ZONES: &str = r"(?i)inter[ -]?zone";
+pub const REGIONS: &str = r"(?i)inter[ -]?region|between .+ and |multi-region within|replication within";
+
+/// This billing month's bill lines of the scanned projects, grouped by service and transfer kind.
+/// None when unconfigured or the query fails. The month is Google's: invoice.month, in Pacific time.
+pub async fn transfer(table: &str, project: &str, projects: &[String], token: &str) -> Option<Vec<TransferLine>> {
+    let ids = project_list(projects)?;
+    if !is_safe_table(table) || project.is_empty() {
+        return None;
+    }
+    // Every line of the month, not only transfer ones: a service's newest line says how far its bill
+    // reaches, so the estimate takes over only after it. 800 h of partitions cover a 31-day month.
+    let sql = format!(
+        "SELECT service.description AS svc,
+  CASE
+    WHEN NOT REGEXP_CONTAINS(sku.description, r'{PICK}') OR REGEXP_CONTAINS(sku.description, r'{FREE}') THEN 'none'
+    WHEN REGEXP_CONTAINS(sku.description, r'{INTERNET}') THEN 'internet'
+    WHEN REGEXP_CONTAINS(sku.description, r'{ZONES}') THEN 'zones'
+    WHEN REGEXP_CONTAINS(sku.description, r'{REGIONS}') THEN 'regions'
+    ELSE 'other' END AS kind,
+  SUM(IF(usage.pricing_unit = 'gibibyte', usage.amount_in_pricing_units, 0)) AS gib,
+  SUM((cost + IFNULL((SELECT SUM(c.amount) FROM UNNEST(credits) c), 0)) / currency_conversion_rate) AS usd,
+  UNIX_SECONDS(MAX(usage_end_time)) AS last
+FROM `{table}`
+WHERE invoice.month = FORMAT_TIMESTAMP('%Y%m', CURRENT_TIMESTAMP(), 'America/Los_Angeles')
+  AND (_PARTITIONTIME IS NULL OR _PARTITIONTIME >= TIMESTAMP_SUB(CURRENT_TIMESTAMP(), INTERVAL 800 HOUR))
+  AND (project.id IN ({ids}) OR project.number IN ({ids}))
+GROUP BY svc, kind"
+    );
+    Some(transfer_lines(&query(&sql, project, token).await?))
+}
+
+/// jobs.query rows (service, kind, gib, usd, last) → TransferLines.
+fn transfer_lines(rows: &[Vec<String>]) -> Vec<TransferLine> {
+    rows.iter()
+        .filter(|r| r.len() >= 5)
+        .map(|r| TransferLine {
+            service: r[0].clone(),
+            kind: r[1].clone(),
+            gib: r[2].parse().unwrap_or(0.0),
+            usd: r[3].parse().unwrap_or(0.0),
+            last: r[4].parse().unwrap_or(0),
+        })
+        .collect()
 }
 
 /// One row per resource: its net cost in each window.
@@ -97,7 +163,8 @@ fn project_list(ids: &[String]) -> Option<String> {
     (!ok.is_empty()).then(|| ok.join(","))
 }
 
-async fn query(sql: &str, project: &str, token: &str) -> Option<Vec<BoxCost>> {
+/// A jobs.query answer's rows, each a list of cells (every value comes as a string).
+async fn query(sql: &str, project: &str, token: &str) -> Option<Vec<Vec<String>>> {
     let url = format!("https://bigquery.googleapis.com/bigquery/v2/projects/{project}/queries");
     let body = serde_json::json!({ "query": sql, "useLegacySql": false, "timeoutMs": 55_000, "maxResults": 100_000 });
     let resp = crate::gcp::http().post(&url).bearer_auth(token).json(&body).send().await.ok()?;
@@ -108,7 +175,7 @@ async fn query(sql: &str, project: &str, token: &str) -> Option<Vec<BoxCost>> {
     if obj.get("jobComplete") != Some(&Value::Bool(true)) {
         return None;
     }
-    let rows = parse(&obj);
+    let rows = cells(&obj);
     // jobs.query returns one inline page; if BigQuery truncated it the totals would silently
     // undercount — fall back rather than report a low number.
     let total = obj.get("totalRows").and_then(|v| v.as_str()).and_then(|s| s.parse::<usize>().ok());
@@ -118,15 +185,24 @@ async fn query(sql: &str, project: &str, token: &str) -> Option<Vec<BoxCost>> {
     Some(rows)
 }
 
-/// A BigQuery `jobs.query` response → BoxCost rows (every value is a string).
-fn parse(obj: &Value) -> Vec<BoxCost> {
+/// A BigQuery `jobs.query` response → its rows' cells (a null cell reads as "").
+fn cells(obj: &Value) -> Vec<Vec<String>> {
     let Some(rows) = obj.get("rows").and_then(|v| v.as_array()) else { return Vec::new() };
     rows.iter()
         .filter_map(|row| {
-            let f = row.get("f")?.as_array().filter(|f| f.len() >= 6)?;
-            let s = |i: usize| f[i].get("v").and_then(|v| v.as_str()).unwrap_or("");
-            let n = |i: usize| s(i).parse().unwrap_or(0.0);
-            Some(BoxCost { name: s(0).to_string(), d: n(1), w: n(2), m: n(3), h6: n(4), y: n(5) })
+            let f = row.get("f")?.as_array()?;
+            Some(f.iter().map(|c| c.get("v").and_then(|v| v.as_str()).unwrap_or("").to_string()).collect())
+        })
+        .collect()
+}
+
+/// Rows (name, d, w, m, h6, y) → BoxCost; a row with fewer cells is skipped.
+fn box_costs(rows: &[Vec<String>]) -> Vec<BoxCost> {
+    rows.iter()
+        .filter(|f| f.len() >= 6)
+        .map(|f| {
+            let n = |i: usize| f[i].parse().unwrap_or(0.0);
+            BoxCost { name: f[0].clone(), d: n(1), w: n(2), m: n(3), h6: n(4), y: n(5) }
         })
         .collect()
 }
@@ -150,7 +226,7 @@ mod tests {
             {"f": [{"v": "alice-h100-8g"}, {"v": "10"}, {"v": "70"}, {"v": "300"}, {"v": "1800"}, {"v": "3600"}]},
             {"f": [{"v": "sky-3f9a-bob-a100-8g"}, {"v": "5"}, {"v": "35"}, {"v": "150"}, {"v": "900"}, {"v": "1800"}]}
         ]});
-        let rows = parse(&obj);
+        let rows = box_costs(&cells(&obj));
         let mine = bucket(&rows, "alice");
         assert!(mine.week == 70.0 && mine.year == 3600.0); // only alice's box counts as mine
         let all = bucket(&rows, "");
@@ -158,5 +234,24 @@ mod tests {
         let board = &all.spend_board["Yearly"];
         assert!(board[0].user == "alice" && board[0].spend == 3600.0); // ranked desc
         assert!(board.iter().any(|u| u.user == "bob" && u.spend == 1800.0)); // user_of skips sky/3f9a
+        let short = serde_json::json!({"rows": [{"f": [{"v": "short"}]}]});
+        assert!(box_costs(&cells(&short)).is_empty()); // too few cells: skipped
+    }
+
+    /// The transfer query's answer, and the SKU patterns the same as Swift's.
+    #[test]
+    fn transfer_lines_and_kinds() {
+        let obj = serde_json::json!({"rows": [
+            {"f": [{"v": "Cloud Storage"}, {"v": "internet"}, {"v": "1024.5"}, {"v": "110.94"}, {"v": "1765396800"}]},
+            {"f": [{"v": "Compute Engine"}, {"v": "none"}, {"v": "0"}, {"v": "5000"}, {"v": null}]}
+        ]});
+        let lines = transfer_lines(&cells(&obj));
+        assert_eq!(lines[0], TransferLine { service: "Cloud Storage".into(), kind: "internet".into(), gib: 1024.5, usd: 110.94, last: 1765396800 });
+        assert_eq!(lines[1].last, 0); // a null cell reads as 0
+        // Swift builds the same SQL, and its transferDemo runs these patterns on real SKU names.
+        let swift = include_str!("../../../swift/Sources/GCPilot/Transfer.swift");
+        for p in [PICK, FREE, INTERNET, ZONES, REGIONS] {
+            assert!(swift.contains(&format!("#\"{p}\"#")), "Transfer.swift lacks {p}");
+        }
     }
 }

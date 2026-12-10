@@ -165,6 +165,15 @@ body {
   text-decoration: underline;
   text-underline-offset: 2px;
 }
+.transfer {
+  font-size: 11px;
+  color: var(--mut);
+  padding: 2px 0;
+  cursor: default; /* a long line wraps at a space */
+}
+.transfer.warn {
+  color: var(--amber);
+}
 .idledisks {
   font-size: 11px;
   color: var(--amber);

@@ -31,6 +31,7 @@ try msg.write(to: URL(fileURLWithPath: "msg.bin"))
 
 pricingDemo()   // SkyPilot catalog parse + region-aware lookup logic
 billingDemo()   // BigQuery table guard + per-user cost fold
+transferDemo()  // data transfer: billing month, bill patterns, list prices, estimate after the bill
 billingCatalogDemo()   // Cloud Billing Catalog SKU parsing
 updaterDemo()   // version parse + compare
 
@@ -966,7 +967,7 @@ precondition(busyThreads - idleThreads < 24,        // 3/child was ~48; event-dr
 print("exec OK (16 concurrent children cost \(busyThreads - idleThreads) threads, not 48)")
 EOF
 . "$(dirname "$SRC")/../sdkenv.sh"
-swiftc "$SRC/GCPClient.swift" "$SRC/Model.swift" "$SRC/Config.swift" "$SRC/Pricing.swift" "$SRC/Billing.swift" "$SRC/BillingCatalog.swift" "$SRC/Updater.swift" "$SRC/Exec.swift" "$SRC/Monitoring.swift" "$SRC/Audit.swift" "$SRC/GPUProbe.swift" "$SRC/Provisioner.swift" "$SRC/Nebius.swift" "$SRC/ToastView.swift" main.swift -o check
+swiftc "$SRC/GCPClient.swift" "$SRC/Model.swift" "$SRC/Config.swift" "$SRC/Pricing.swift" "$SRC/Billing.swift" "$SRC/BillingCatalog.swift" "$SRC/Updater.swift" "$SRC/Exec.swift" "$SRC/Monitoring.swift" "$SRC/Audit.swift" "$SRC/GPUProbe.swift" "$SRC/Provisioner.swift" "$SRC/Nebius.swift" "$SRC/Transfer.swift" "$SRC/ToastView.swift" main.swift -o check
 # Every file, the UI too, for the macOS 13 the app targets (Package.swift), without a single warning.
 swiftc -typecheck -warnings-as-errors -target "$(uname -m)-apple-macosx13.0" "$SRC"/*.swift
 SELFCHECK_DIR="$DIR" ./check
