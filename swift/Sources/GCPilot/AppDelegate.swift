@@ -640,7 +640,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     /// follows, a borderless toast banner by hiding it. Only a field you type in keeps it open,
     /// since a double-click there selects a word. It used to skip every control and every piece
     /// of selectable text too, which covered the box name, the IP and the buttons, so a popup
-    /// often would not close (Shaul, 2026-11-26: "by double clicking anywhere").
+    /// often would not close (2026-11-26: a double-click anywhere closes it).
     private static func closeOnDoubleClick(_ win: NSWindow, at p: NSPoint) {
         // One line per double-click, so "it didn't close" can be read back: `log show --last 10m
         // --predicate 'subsystem == "io.github.callshaul.gcpilot"'`.

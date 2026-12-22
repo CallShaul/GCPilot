@@ -93,7 +93,7 @@ struct Chip { side: f64, corner: f64, frame: f64, pins: usize, gap: f64, pin_len
 const CHIP: Chip = Chip { side: 7.4, corner: 1.2, frame: 1.3, pins: 3, gap: 2.1, pin_len: 1.9, pin_w: 1.1, die: 2.6, die_corner: 0.4 };
 
 /// The white edge inside the badge's oval, in pt, so the badge shows on a bar of its own colour
-/// (Shaul, 2026-12-10: "blue on blue is barely seen"). The same as swift MeterModel.ring.
+/// (2026-12-10: a blue badge on a blue bar was barely seen). The same as swift MeterModel.ring.
 const RING: f64 = 1.0;
 
 /// RGBA pixels of the badge (swift AppDelegate.utilBar): a 24×17 pt oval coloured by `u`

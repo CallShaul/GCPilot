@@ -1,6 +1,6 @@
 #!/bin/bash
-# The README shows every screenshot (Shaul, 2026-12-10: "i did not tell you to remove screen shots!
-# i told you to shrink the text only !"). This fails when a tracked picture in docs/screenshots is not
+# The README shows every screenshot (2026-12-10: a shorter README shortens its text only, never its
+# pictures). This fails when a tracked picture in docs/screenshots is not
 # in README.md, or when a tracked .md file links a screenshots picture that does not exist (a redrawn
 # picture gets a new file name, so an old link shows nothing). Prints ALL PASS.
 set -euo pipefail

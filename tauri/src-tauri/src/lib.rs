@@ -487,8 +487,8 @@ fn on_menu(app: &AppHandle, id: &str) {
 /// Menu id prefix of a popup's right-click Refresh; the window label follows it.
 const REFRESH_WIN: &str = "refresh_win:";
 
-/// A popup's right-click menu: one item, "Refresh", in place of WebKit's default "Reload" (Shaul,
-/// 2026-11-26: "rename it to refresh"). A text field keeps the default menu for Cut/Copy/Paste.
+/// A popup's right-click menu: one item, "Refresh", in place of WebKit's default "Reload"
+/// (2026-11-26). A text field keeps the default menu for Cut/Copy/Paste.
 const RIGHT_CLICK_REFRESH: &str = r#"document.addEventListener("contextmenu", (e) => {
   if (e.target.closest("input, textarea, [contenteditable]")) return;
   e.preventDefault();
@@ -1375,7 +1375,7 @@ fn set_provision_profile(app: AppHandle, name: String) {
 
 /// A double-click anywhere in a popup closes it, as Escape does. Only a field you type in keeps it
 /// open, since a double-click there selects a word. It used to skip buttons, links and labels too,
-/// so a popup often would not close (Shaul, 2026-11-26: "by double clicking anywhere").
+/// so a popup often would not close (2026-11-26: a double-click anywhere closes it).
 const DOUBLE_CLICK_CLOSES: &str = r#"document.addEventListener("dblclick", (e) => {
   if (e.target.closest("input, select, textarea, [contenteditable]")) return;
   window.__TAURI__.core.invoke("close_window").catch(() => {});

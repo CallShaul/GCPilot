@@ -61,7 +61,7 @@ struct MachineDetailView: View {
         .padding(12)
         .fixedSize()   // shrink the popover to exactly the content size
         // The popover's own double-click close, beside AppDelegate's window-wide one: a double-click
-        // anywhere outside a text field closes it (Shaul, 2026-11-26: the window-wide one alone did
+        // anywhere outside a text field closes it (2026-11-26: the window-wide one alone did
         // not close this popover in the installed app). The shape makes the empty gaps count.
         .contentShape(Rectangle())
         .simultaneousGesture(TapGesture(count: 2).onEnded { dismiss() })

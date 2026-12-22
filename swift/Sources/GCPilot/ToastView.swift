@@ -52,7 +52,7 @@ struct ToastView: View {
     /// width allows, as even as the spaces let them be: the narrowest width that needs no more lines (as
     /// CSS text-wrap: balance; toast.js does the same). A full line over a short one read badly.
     /// Text's own wrapping broke lines at hyphens, and its width came out a hair short of the measured
-    /// one line, so a 66-character alert wrapped its last word (Shaul, 2026-11-26).
+    /// one line, so a 66-character alert wrapped its last word (2026-11-26).
     var lines: [String] { Self.balanced(text, cap: Self.maxLine) }
     static func balanced(_ text: String, cap: CGFloat) -> [String] {
         let most = wrap(text, cap).count
@@ -78,7 +78,7 @@ struct ToastView: View {
         }
     }
     /// 60% of the screen, at most 1000 pt: a fixed 560 pt wrapped a 76-character alert on a
-    /// 1920 pt display with most of the screen free (Shaul, 2026-11-26: "plenty of screen room").
+    /// 1920 pt display with most of the screen free (2026-11-26).
     static var maxLine: CGFloat { min(1000, max(560, (NSScreen.main?.visibleFrame.width ?? 1440) * 0.6)) }
     static func width(_ s: String) -> CGFloat {
         ceil((s as NSString).size(withAttributes: [.font: NSFont.monospacedSystemFont(ofSize: 13, weight: .medium)]).width)
